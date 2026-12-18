@@ -1,0 +1,44 @@
+{
+  "name": "chibi-black-cat-pet",
+  "version": "1.0.0",
+  "description": "3D Chibi Cube Black Cat Desktop Pet",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.8.1",
+    "three": "0.170.0"
+  },
+  "build": {
+    "appId": "com.blackcat.pet",
+    "productName": "BlackCatPet",
+    "asar": true,
+    "compression": "maximum",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "icons/**/*",
+      "vendor/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "icons/icon_menu.png",
+        "to": "icons/icon_menu.png"
+      }
+    ],
+    "afterPack": "scripts/removeLocales.js",
+    "win": {
+      "target": "portable",
+      "icon": "build/icon.ico",
+      "artifactName": "BlackCatPet.exe"
+    },
+    "portable": {
+      "artifactName": "BlackCatPet.exe"
+    }
+  }
+}

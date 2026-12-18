@@ -1,0 +1,3855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chibi Cube Black Cat - Desktop Pet</title>
+  <style>
+    :root {
+      --cream-bg: #fffaf2;
+      --cream-soft: #f7efe2;
+      --cream-hover: #f2e6d5;
+      --ink: #54443d;
+      --ink-muted: #8c786e;
+      --border-warm: #e4d6c4;
+      --pink: #f0a8b8;
+      --pink-soft: #fce8ed;
+      --blue: #9cc8e6;
+      --blue-soft: #e6f2fa;
+      --yellow: #f6d57a;
+      --yellow-soft: #fdf5dc;
+      --green: #7ab88f;
+      --amber-overdue: #c25414;
+      --amber-overdue-bg: #fde4cf;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent !important;
+      font-family: "Nunito", "Quicksand", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+    }
+
+    /* 一般瀏覽器 / GitHub Pages 預覽時自動套用深色質感背景，凸顯黑貓白色貼紙輪廓 */
+    body.browser-preview {
+      background:
+        radial-gradient(circle at 50% 45%, rgba(46, 48, 66, 0.92) 0%, rgba(20, 21, 30, 0.96) 65%, rgba(12, 12, 18, 0.99) 100%) !important;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      cursor: grab;
+    }
+
+    /* 使用多方向 CSS drop-shadow 製作乾淨俐落的 2D 白色貼紙外描邊（配合桌寵尺寸微調至約 2px） */
+    #canvas-container canvas {
+      display: block;
+      filter:
+        drop-shadow(1.8px 0 0 #ffffff)
+        drop-shadow(-1.8px 0 0 #ffffff)
+        drop-shadow(0 1.8px 0 #ffffff)
+        drop-shadow(0 -1.8px 0 #ffffff)
+        drop-shadow(1.3px 1.3px 0 #ffffff)
+        drop-shadow(-1.3px 1.3px 0 #ffffff)
+        drop-shadow(1.3px -1.3px 0 #ffffff)
+        drop-shadow(-1.3px -1.3px 0 #ffffff);
+    }
+
+    #canvas-container.dragging {
+      cursor: grabbing;
+    }
+
+    /* 獨立 2D Canvas 粒子層：全透明、不擋滑鼠、不套用 drop-shadow */
+    #particle-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    button {
+      outline: none;
+      font-family: inherit;
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+
+    /* ==========================================
+       貓咪下方懸浮工具列（Timer Pill + 貓爪按鈕）
+       ========================================== */
+    #cat-bottom-bar {
+      position: fixed;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transform-origin: top center;
+      transform: translate(-50%, 0) scale(var(--bottom-bar-scale, 1));
+      transition: opacity 0.24s ease, transform 0.16s ease;
+    }
+
+    #cat-bottom-bar.visible {
+      opacity: var(--bottom-bar-opacity, 1);
+      pointer-events: auto;
+    }
+
+    #cat-menu-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), 0 2px 0 var(--ink);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      overflow: hidden;
+      transition: transform 0.14s ease, background 0.15s ease;
+    }
+
+    #cat-menu-btn:hover {
+      transform: scale(1.06);
+      background: #fffdf9;
+    }
+
+    #cat-menu-btn:active {
+      transform: scale(0.95);
+    }
+
+    #cat-menu-btn img {
+      width: 31px;
+      height: 31px;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+
+    #timer-pill {
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      background: rgba(255, 250, 242, 0.96);
+      border: 2px solid var(--ink);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22), 0 2px 0 var(--ink);
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      transition: transform 0.14s ease, background 0.15s ease;
+    }
+
+    #timer-pill.visible {
+      display: flex;
+    }
+
+    #timer-pill:hover {
+      background: #ffffff;
+      transform: scale(1.05);
+    }
+
+    /* ==========================================
+       控制面板懸浮視窗（日系手帳插畫風）
+       ========================================== */
+    #gui-panel {
+      position: fixed;
+      top: 40px;
+      left: 40px;
+      width: 396px;
+      height: 468px;
+      background: var(--cream-bg);
+      border: 2.5px solid var(--ink);
+      border-radius: 20px;
+      box-shadow: 0 14px 36px rgba(10, 10, 18, 0.36), 0 4px 0 var(--ink);
+      display: flex;
+      overflow: hidden;
+      z-index: 30;
+      opacity: 0;
+      pointer-events: none;
+      transform-origin: top left;
+      transform: scale(calc(var(--panel-scale, 1) * 0.95)) translateY(6px);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    #gui-panel.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(var(--panel-scale, 1)) translateY(0);
+    }
+
+    /* 左側極窄圖示導覽列（垂直平均分布） */
+    #panel-sidebar {
+      width: 56px;
+      background: var(--cream-soft);
+      border-right: 2px solid var(--border-warm);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-evenly;
+      padding: 12px 0;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 30;
+      overflow: visible;
+    }
+
+    .nav-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 2px solid var(--border-warm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .nav-btn img {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+
+    .nav-btn:hover {
+      border-color: var(--ink);
+      transform: translateY(-1px);
+    }
+
+    .nav-btn.active {
+      border-color: var(--ink);
+      box-shadow: 0 2px 0 var(--ink);
+      background: #ffffff;
+    }
+
+    .nav-btn::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      left: 48px;
+      top: 50%;
+      transform: translateY(-50%) translateX(-4px);
+      background: var(--ink);
+      color: #fffaf2;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 8px;
+      border-radius: 7px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+      z-index: 100;
+    }
+
+    .nav-btn:hover::after {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
+    }
+
+    /* 右側主內容區 */
+    #panel-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      position: relative;
+    }
+
+    #panel-header {
+      height: 46px;
+      padding: 0 12px 0 16px;
+      border-bottom: 2px solid var(--border-warm);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: grab;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 20;
+      overflow: visible;
+    }
+
+    #panel-header:active {
+      cursor: grabbing;
+    }
+
+    #panel-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--ink);
+      letter-spacing: 0.01em;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .view-switch {
+      display: flex;
+      align-items: center;
+      background: var(--cream-soft);
+      border: 1.5px solid var(--border-warm);
+      border-radius: 999px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .view-btn {
+      width: 28px;
+      height: 26px;
+      border-radius: 999px;
+      border: 1.5px solid transparent;
+      background: transparent;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .view-btn img {
+      width: 19px;
+      height: 19px;
+      border-radius: 4px;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+
+    .view-btn.active {
+      background: #ffffff;
+      border-color: var(--ink);
+    }
+
+    .view-btn::after {
+      content: attr(data-tooltip);
+      position: absolute;
+      top: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--ink);
+      color: #fffaf2;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 6px;
+      border-radius: 6px;
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      z-index: 100;
+    }
+
+    .view-btn:hover::after {
+      opacity: 1;
+    }
+
+    #panel-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border-warm);
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #panel-close:hover {
+      border-color: var(--ink);
+      background: var(--pink-soft);
+    }
+
+    #panel-body {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .tab-pane {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .tab-pane.active {
+      display: flex;
+    }
+
+    /* ==========================================
+       To-Do 分頁樣式
+       ========================================== */
+    .add-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+
+    .text-input {
+      flex: 1;
+      min-width: 0;
+      height: 36px;
+      padding: 0 11px;
+      border-radius: 11px;
+      border: 2px solid var(--border-warm);
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+      user-select: text;
+    }
+
+    .text-input:focus {
+      border-color: var(--ink);
+    }
+
+    .text-input::placeholder {
+      color: #b4a398;
+      font-weight: 500;
+    }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      border: 2px solid var(--border-warm);
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      overflow: hidden;
+      transition: border-color 0.15s ease, transform 0.1s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      border-color: var(--ink);
+    }
+
+    .icon-btn.has-schedule {
+      border-color: var(--ink);
+      background: var(--blue-soft);
+    }
+
+    .icon-btn img {
+      width: 26px;
+      height: 26px;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+      pointer-events: none;
+    }
+
+    .add-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      border: 2px solid var(--ink);
+      background: var(--yellow);
+      color: var(--ink);
+      font-size: 19px;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      flex-shrink: 0;
+      box-shadow: 0 2px 0 var(--ink);
+      transition: transform 0.1s ease;
+    }
+
+    .add-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    .todo-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 3px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .todo-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .todo-scroll::-webkit-scrollbar-thumb {
+      background: #dccbb8;
+      border-radius: 999px;
+    }
+
+    .todo-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 1.5px solid var(--border-warm);
+      transition: border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    .todo-item:hover {
+      border-color: #c9b5a0;
+    }
+
+    .todo-item.completed {
+      opacity: 0.65;
+      background: var(--cream-soft);
+    }
+
+    .todo-check {
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      margin-top: 1px;
+      border-radius: 6px;
+      border: 2px solid var(--ink);
+      background: #ffffff;
+      cursor: pointer;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .todo-check:checked {
+      background: var(--green);
+      border-color: var(--ink);
+    }
+
+    .todo-check:checked::after {
+      content: "";
+      position: absolute;
+      left: 4px;
+      top: 1px;
+      width: 5px;
+      height: 9px;
+      border: solid #ffffff;
+      border-width: 0 2.2px 2.2px 0;
+      transform: rotate(42deg);
+    }
+
+    .todo-content {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .todo-text {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      word-break: break-word;
+      line-height: 1.35;
+    }
+
+    .todo-item.completed .todo-text {
+      text-decoration: line-through;
+      color: var(--ink-muted);
+    }
+
+    .todo-meta {
+      display: inline-flex;
+      align-items: center;
+      align-self: flex-start;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      background: var(--cream-soft);
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+
+    .todo-meta.overdue {
+      color: var(--amber-overdue);
+      background: var(--amber-overdue-bg);
+      border: 1px solid #e9a377;
+    }
+
+    .todo-empty {
+      text-align: center;
+      font-size: 12px;
+      color: var(--ink-muted);
+      padding: 24px 10px;
+      font-weight: 600;
+    }
+
+    .clear-completed-btn {
+      margin-top: 6px;
+      align-self: center;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border-warm);
+      background: #ffffff;
+      color: var(--ink-muted);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .clear-completed-btn:hover {
+      border-color: var(--ink);
+      color: var(--ink);
+      background: var(--pink-soft);
+    }
+
+    /* Calendar 檢視 */
+    .cal-card {
+      background: #ffffff;
+      border: 1.5px solid var(--border-warm);
+      border-radius: 14px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+    }
+
+    .cal-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .cal-nav-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border-warm);
+      background: var(--cream-bg);
+      color: var(--ink);
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .cal-nav-btn:hover {
+      border-color: var(--ink);
+    }
+
+    .cal-month-label {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .cal-weekdays, .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 2px;
+      text-align: center;
+    }
+
+    .cal-weekdays span {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--ink-muted);
+      padding-bottom: 3px;
+    }
+
+    .cal-day {
+      height: 26px;
+      border-radius: 8px;
+      border: 1.5px solid transparent;
+      background: transparent;
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .cal-day:hover:not(.empty) {
+      background: var(--cream-soft);
+    }
+
+    .cal-day.today {
+      border-color: var(--pink);
+      background: var(--pink-soft);
+    }
+
+    .cal-day.selected {
+      background: var(--yellow);
+      border-color: var(--ink);
+    }
+
+    .cal-day.empty {
+      cursor: default;
+    }
+
+    .cal-dot {
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      position: absolute;
+      bottom: 2px;
+    }
+
+    .cal-dot.pending { background: #f5a623; }
+    .cal-dot.done { background: #b5aba4; }
+    .cal-dot.overdue { background: #d95f34; }
+
+    .selected-date-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink);
+      margin-bottom: 6px;
+      flex-shrink: 0;
+    }
+
+    /* 浮層日期時間選擇器 */
+    #schedule-popover {
+      position: absolute;
+      top: 52px;
+      left: 14px;
+      right: 14px;
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      border-radius: 16px;
+      padding: 10px 12px;
+      box-shadow: 0 10px 24px rgba(84, 68, 61, 0.22);
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #schedule-popover.open {
+      display: flex;
+    }
+
+    .time-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1.5px dashed var(--border-warm);
+    }
+
+    .time-row.no-border {
+      border-top: none;
+      padding-top: 0;
+    }
+
+    .time-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .time-inputs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .time-box {
+      width: 44px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border-warm);
+      background: var(--cream-bg);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+      outline: none;
+      user-select: text;
+    }
+
+    .time-box:focus {
+      border-color: var(--ink);
+      background: #ffffff;
+    }
+
+    .popover-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .pill-btn {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--border-warm);
+      background: var(--cream-bg);
+      color: var(--ink);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .pill-btn:hover {
+      border-color: var(--ink);
+    }
+
+    .pill-btn.primary {
+      background: var(--yellow);
+      border-color: var(--ink);
+    }
+
+    /* 右鍵選單與編輯彈窗 */
+    #todo-context-menu {
+      position: fixed;
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      border-radius: 12px;
+      padding: 4px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+      z-index: 80;
+      display: none;
+      flex-direction: column;
+      min-width: 110px;
+    }
+
+    #todo-context-menu.open {
+      display: flex;
+    }
+
+    .ctx-item {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .ctx-item:hover {
+      background: var(--cream-soft);
+    }
+
+    .ctx-item.danger:hover {
+      background: var(--pink-soft);
+      color: #a8324a;
+    }
+
+    #todo-edit-modal {
+      position: absolute;
+      inset: 0;
+      background: rgba(84, 68, 61, 0.26);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 55;
+    }
+
+    #todo-edit-modal.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      background: #ffffff;
+      border: 2px solid var(--ink);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+    }
+
+    .modal-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .modal-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .modal-row label {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--ink-muted);
+    }
+
+    /* ==========================================
+       Timer 分頁樣式
+       ========================================== */
+    .timer-wrap {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    .timer-inputs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #ffffff;
+      border: 2px solid var(--border-warm);
+      border-radius: 18px;
+      padding: 16px 18px;
+    }
+
+    .timer-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .timer-num {
+      width: 62px;
+      height: 54px;
+      border-radius: 12px;
+      border: 2px solid var(--border-warm);
+      background: var(--cream-bg);
+      color: var(--ink);
+      font-size: 26px;
+      font-weight: 800;
+      text-align: center;
+      outline: none;
+      user-select: text;
+    }
+
+    .timer-num:focus {
+      border-color: var(--ink);
+      background: #ffffff;
+    }
+
+    .timer-num:disabled {
+      opacity: 0.85;
+      background: #ffffff;
+    }
+
+    .timer-unit {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--ink-muted);
+      letter-spacing: 0.06em;
+    }
+
+    .timer-colon {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--ink-muted);
+      margin-bottom: 18px;
+    }
+
+    .timer-actions {
+      display: flex;
+      gap: 12px;
+    }
+
+    .action-btn {
+      min-width: 96px;
+      height: 38px;
+      border-radius: 12px;
+      border: 2px solid var(--ink);
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 2px 0 var(--ink);
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .action-btn.primary {
+      background: var(--yellow);
+    }
+
+    .action-btn.running {
+      background: var(--pink-soft);
+    }
+
+    .action-btn:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    /* ==========================================
+       Settings 分頁樣式（Display 滑桿 + Animation Test）
+       ========================================== */
+    #tab-test {
+      overflow-y: auto;
+      padding-right: 4px;
+      gap: 12px;
+    }
+
+    #tab-test::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    #tab-test::-webkit-scrollbar-thumb {
+      background: #dccbb8;
+      border-radius: 999px;
+    }
+
+    .settings-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink-muted);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .display-card {
+      background: #ffffff;
+      border: 1.5px solid var(--border-warm);
+      border-radius: 14px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .slider-val {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--ink-muted);
+      min-width: 42px;
+      text-align: right;
+      padding: 1px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .slider-val:hover {
+      background: var(--cream-soft);
+      color: var(--ink);
+    }
+
+    .slider-val-edit {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .slider-val-input {
+      width: 40px;
+      height: 20px;
+      border-radius: 6px;
+      border: 1.5px solid var(--ink);
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 11.5px;
+      font-weight: 800;
+      text-align: center;
+      outline: none;
+      user-select: text;
+    }
+
+    .cream-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--cream-soft);
+      border: 1.5px solid var(--border-warm);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .cream-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--yellow);
+      border: 2px solid var(--ink);
+      cursor: pointer;
+      box-shadow: 0 1px 0 var(--ink);
+      transition: transform 0.1s ease;
+    }
+
+    .cream-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+    }
+
+    .cream-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--yellow);
+      border: 2px solid var(--ink);
+      cursor: pointer;
+      box-shadow: 0 1px 0 var(--ink);
+    }
+
+    .section-divider {
+      height: 1.5px;
+      background: var(--border-warm);
+      flex-shrink: 0;
+    }
+
+    .test-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .state-badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      border: 1.5px solid var(--ink);
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .test-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .test-btn {
+      height: 40px;
+      border-radius: 12px;
+      border: 2px solid var(--border-warm);
+      background: #ffffff;
+      color: var(--ink);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+    }
+
+    .test-btn:hover {
+      border-color: var(--ink);
+      background: var(--cream-soft);
+    }
+
+    .test-btn.active {
+      border-color: var(--ink);
+      background: var(--yellow);
+      box-shadow: 0 2px 0 var(--ink);
+    }
+
+    /* WINDOW 區塊樣式 */
+    .window-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .cream-switch {
+      appearance: none;
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      border: 2px solid var(--ink);
+      background: var(--cream-soft);
+      position: relative;
+      cursor: pointer;
+      transition: background 0.18s ease;
+      flex-shrink: 0;
+    }
+
+    .cream-switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 1.8px solid var(--ink);
+      transition: transform 0.18s ease;
+    }
+
+    .cream-switch:checked {
+      background: var(--yellow);
+    }
+
+    .cream-switch:checked::after {
+      transform: translateX(18px);
+    }
+
+    .quit-btn {
+      width: 100%;
+      height: 38px;
+      border-radius: 12px;
+      border: 2px solid #c97a7e;
+      background: #ffffff;
+      color: #a1494f;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .quit-btn:hover {
+      background: var(--pink-soft);
+      border-color: #a1494f;
+    }
+
+    .quit-btn:active {
+      transform: translateY(1px);
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <canvas id="particle-canvas"></canvas>
+
+  <!-- 貓咪正下方懸浮工具列（倒數膠囊在左 + 貓爪按鈕在右） -->
+  <div id="cat-bottom-bar">
+    <button id="timer-pill" type="button" title="Open Timer">00:00</button>
+    <button id="cat-menu-btn" type="button" title="Open Panel">
+      <img src="icons/icon_menu.png" alt="Menu" />
+    </button>
+  </div>
+
+  <!-- 控制面板懸浮視窗 -->
+  <div id="gui-panel" role="dialog" aria-label="Pet Control Panel">
+    <aside id="panel-sidebar">
+      <button class="nav-btn active" id="nav-todo" data-tab="todo" data-tooltip="To-Do" type="button">
+        <img src="icons/icon_todo.png" alt="To-Do" />
+      </button>
+      <button class="nav-btn" id="nav-timer" data-tab="timer" data-tooltip="Timer" type="button">
+        <img src="icons/icon_timer.png" alt="Timer" />
+      </button>
+      <button class="nav-btn" id="nav-test" data-tab="test" data-tooltip="Settings" type="button">
+        <img src="icons/icon_test.png" alt="Settings" />
+      </button>
+    </aside>
+
+    <div id="panel-main">
+      <header id="panel-header">
+        <span id="panel-title">To-Do</span>
+        <div class="header-actions">
+          <div class="view-switch" id="todo-view-switch">
+            <button class="view-btn active" id="view-list-btn" data-view="list" data-tooltip="List" type="button">
+              <img src="icons/icon_list.png" alt="List" />
+            </button>
+            <button class="view-btn" id="view-cal-btn" data-view="calendar" data-tooltip="Calendar" type="button">
+              <img src="icons/icon_calendar.png" alt="Calendar" />
+            </button>
+          </div>
+          <button id="panel-close" type="button" aria-label="Close">×</button>
+        </div>
+      </header>
+
+      <div id="panel-body">
+        <!-- 分頁 1: To-Do -->
+        <section class="tab-pane active" id="tab-todo">
+          <!-- List 視圖 -->
+          <div id="todo-list-view" style="display:flex; flex-direction:column; height:100%; min-height:0;">
+            <div class="add-bar">
+              <input id="list-task-input" class="text-input" type="text" placeholder="Add a task..." />
+              <button id="list-schedule-btn" class="icon-btn" type="button" title="Schedule">
+                <img src="icons/icon_schedule.png" alt="Schedule" />
+              </button>
+              <button id="list-add-btn" class="add-btn" type="button" title="Add">+</button>
+            </div>
+            <div class="todo-scroll" id="list-todo-scroll"></div>
+          </div>
+
+          <!-- Calendar 視圖 -->
+          <div id="todo-cal-view" style="display:none; flex-direction:column; height:100%; min-height:0;">
+            <div class="cal-card">
+              <div class="cal-nav">
+                <button class="cal-nav-btn" id="cal-prev-btn" type="button">‹</button>
+                <span class="cal-month-label" id="cal-month-label">Dec 2026</span>
+                <button class="cal-nav-btn" id="cal-next-btn" type="button">›</button>
+              </div>
+              <div class="cal-weekdays">
+                <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+              </div>
+              <div class="cal-grid" id="cal-grid"></div>
+            </div>
+            <div class="selected-date-label" id="cal-selected-label">Dec 18</div>
+            <div class="add-bar">
+              <input id="cal-task-input" class="text-input" type="text" placeholder="Add a task..." />
+              <button id="cal-schedule-btn" class="icon-btn" type="button" title="Set Time">
+                <img src="icons/icon_schedule.png" alt="Schedule" />
+              </button>
+              <button id="cal-add-btn" class="add-btn" type="button" title="Add">+</button>
+            </div>
+            <div class="todo-scroll" id="cal-todo-scroll"></div>
+          </div>
+
+          <!-- 浮層日期與時間選擇器 -->
+          <div id="schedule-popover">
+            <div id="pop-cal-section">
+              <div class="cal-nav">
+                <button class="cal-nav-btn" id="pop-prev-btn" type="button">‹</button>
+                <span class="cal-month-label" id="pop-month-label">Dec 2026</span>
+                <button class="cal-nav-btn" id="pop-next-btn" type="button">›</button>
+              </div>
+              <div class="cal-weekdays">
+                <span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span>
+              </div>
+              <div class="cal-grid" id="pop-cal-grid"></div>
+            </div>
+            <div class="time-row" id="pop-time-row">
+              <span class="time-label">Time (24h, optional)</span>
+              <div class="time-inputs">
+                <input id="pop-hour" class="time-box" type="text" inputmode="numeric" maxlength="2" placeholder="HH" />
+                <span>:</span>
+                <input id="pop-min" class="time-box" type="text" inputmode="numeric" maxlength="2" placeholder="MM" />
+              </div>
+            </div>
+            <div class="popover-actions">
+              <button id="pop-clear-btn" class="pill-btn" type="button">Clear</button>
+              <button id="pop-done-btn" class="pill-btn primary" type="button">Done</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 分頁 2: Timer -->
+        <section class="tab-pane" id="tab-timer">
+          <div class="timer-wrap">
+            <div class="timer-inputs">
+              <div class="timer-col">
+                <input id="timer-hr" class="timer-num" type="text" inputmode="numeric" maxlength="2" value="00" />
+                <span class="timer-unit">HR</span>
+              </div>
+              <span class="timer-colon">:</span>
+              <div class="timer-col">
+                <input id="timer-min" class="timer-num" type="text" inputmode="numeric" maxlength="2" value="25" />
+                <span class="timer-unit">MIN</span>
+              </div>
+              <span class="timer-colon">:</span>
+              <div class="timer-col">
+                <input id="timer-sec" class="timer-num" type="text" inputmode="numeric" maxlength="2" value="00" />
+                <span class="timer-unit">SEC</span>
+              </div>
+            </div>
+            <div class="timer-actions">
+              <button id="timer-start-btn" class="action-btn primary" type="button">Start</button>
+              <button id="timer-reset-btn" class="action-btn" type="button">Reset</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 分頁 3: Settings (Display + Animation Test) -->
+        <section class="tab-pane" id="tab-test">
+          <div class="settings-section">
+            <div class="section-title">Display</div>
+            <div class="display-card">
+              <div class="slider-row">
+                <div class="slider-head">
+                  <span>Pet</span>
+                  <span class="slider-val" id="val-pet-scale">100%</span>
+                </div>
+                <input id="slider-pet-scale" class="cream-slider" type="range" min="50" max="150" value="100" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <span>Panel</span>
+                  <span class="slider-val" id="val-panel-scale">100%</span>
+                </div>
+                <input id="slider-panel-scale" class="cream-slider" type="range" min="50" max="150" value="100" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <span>Bottom Bar</span>
+                  <span class="slider-val" id="val-bar-scale">100%</span>
+                </div>
+                <input id="slider-bar-scale" class="cream-slider" type="range" min="50" max="150" value="100" />
+              </div>
+              <div class="slider-row">
+                <div class="slider-head">
+                  <span>Bottom Bar Opacity</span>
+                  <span class="slider-val" id="val-bar-opacity">100%</span>
+                </div>
+                <input id="slider-bar-opacity" class="cream-slider" type="range" min="40" max="100" value="100" />
+              </div>
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+
+          <div class="settings-section">
+            <div class="test-header-row">
+              <div class="section-title">Animation Test</div>
+              <div class="state-badge" id="test-state-readout">State: idle</div>
+            </div>
+            <div class="test-grid">
+              <button class="test-btn active" data-mode="idle" type="button">Idle</button>
+              <button class="test-btn" data-mode="wave" type="button">Wave</button>
+              <button class="test-btn" data-mode="alarm" type="button">Alarm</button>
+              <button class="test-btn" data-mode="sleep" type="button">Sleep</button>
+              <button class="test-btn" data-mode="todo_reminder" type="button">To-Do Alert</button>
+              <button class="test-btn" data-mode="celebrate" type="button">Celebrate</button>
+            </div>
+          </div>
+
+          <div class="section-divider" id="settings-window-divider"></div>
+
+          <div class="settings-section" id="settings-window-section">
+            <div class="section-title">Window</div>
+            <div class="display-card">
+              <label class="window-row" for="toggle-always-on-top" style="cursor: pointer;">
+                <span>Always on Top</span>
+                <input id="toggle-always-on-top" class="cream-switch" type="checkbox" checked />
+              </label>
+            </div>
+            <button id="btn-quit-app" class="quit-btn" type="button">Quit</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- 編輯代辦事項彈窗 -->
+      <div id="todo-edit-modal">
+        <div class="modal-card">
+          <div class="modal-title">Edit Task</div>
+          <div class="modal-row">
+            <label for="edit-task-text">Task</label>
+            <input id="edit-task-text" class="text-input" type="text" />
+          </div>
+          <div class="modal-row">
+            <label for="edit-task-date">Date (optional)</label>
+            <input id="edit-task-date" class="text-input" type="date" />
+          </div>
+          <div class="modal-row">
+            <label>Time (24h, optional)</label>
+            <div class="time-inputs">
+              <input id="edit-task-hour" class="time-box" type="text" inputmode="numeric" maxlength="2" placeholder="HH" />
+              <span>:</span>
+              <input id="edit-task-min" class="time-box" type="text" inputmode="numeric" maxlength="2" placeholder="MM" />
+            </div>
+          </div>
+          <div class="popover-actions">
+            <button id="edit-cancel-btn" class="pill-btn" type="button">Cancel</button>
+            <button id="edit-save-btn" class="pill-btn primary" type="button">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 自訂右鍵選單 -->
+  <div id="todo-context-menu">
+    <button class="ctx-item" id="ctx-edit" type="button">Edit</button>
+    <button class="ctx-item danger" id="ctx-delete" type="button">Delete</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+    // ==========================================
+    // 1. 場景、相機與渲染器初始化
+    // ==========================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = null;
+
+    const camera = new THREE.PerspectiveCamera(
+      40,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      50
+    );
+    camera.position.set(0, 0.35, 5.2);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setClearColor(0x000000, 0);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // 關閉 ToneMapping 以保持純 2D 平塗插畫色票不偏色
+    renderer.toneMapping = THREE.NoToneMapping;
+    container.appendChild(renderer.domElement);
+
+    // ==========================================
+    // 2. 2D 扁平插畫貼紙風（雙層群組架構：catRoot 管位置/縮放/使用者朝向，bodyGroup 管動畫）
+    // ==========================================
+    const catRoot = new THREE.Group();
+    catRoot.rotation.order = 'YXZ';
+    scene.add(catRoot);
+
+    const bodyGroup = new THREE.Group();
+    catRoot.add(bodyGroup);
+
+    // 全平塗 MeshBasicMaterial
+    const furMaterial = new THREE.MeshBasicMaterial({
+      color: 0x18181c
+    });
+
+    const innerEarMaterial = new THREE.MeshBasicMaterial({
+      color: 0x8f7a82
+    });
+
+    const eyeMaterial = new THREE.MeshBasicMaterial({
+      color: 0xf4c430
+    });
+
+    const noseMaterial = new THREE.MeshBasicMaterial({
+      color: 0xe89eb0
+    });
+
+    const whiskerMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff
+    });
+
+    const pawPadMaterial = new THREE.MeshBasicMaterial({
+      color: 0xb98998 // 低飽和柔粉肉球
+    });
+
+    const pawRimMaterial = new THREE.MeshBasicMaterial({
+      color: 0x5c5c6b // 細微灰白弧線，區隔手手與臉部
+    });
+
+    // (1) 頭部主體：圓潤的正方體
+    const headGeo = new RoundedBoxGeometry(1.6, 1.5, 1.5, 6, 0.24);
+    const headMesh = new THREE.Mesh(headGeo, furMaterial);
+    bodyGroup.add(headMesh);
+
+    // (2) 耳朵：圓潤貓耳（略微上移，讓粉色內耳完整呈現、不被額頭切到）
+    const outerEarShape = new THREE.Shape();
+    outerEarShape.moveTo(-0.24, 0.0);
+    outerEarShape.lineTo(-0.09, 0.32);
+    outerEarShape.quadraticCurveTo(0, 0.43, 0.09, 0.32);
+    outerEarShape.lineTo(0.24, 0.0);
+    outerEarShape.closePath();
+
+    const outerEarGeo = new THREE.ExtrudeGeometry(outerEarShape, {
+      depth: 0.14,
+      bevelEnabled: true,
+      bevelThickness: 0.06,
+      bevelSize: 0.05,
+      bevelSegments: 5
+    });
+    outerEarGeo.center();
+
+    const innerEarShape = new THREE.Shape();
+    innerEarShape.moveTo(-0.13, 0.0);
+    innerEarShape.lineTo(-0.045, 0.18);
+    innerEarShape.quadraticCurveTo(0, 0.24, 0.045, 0.18);
+    innerEarShape.lineTo(0.13, 0.0);
+    innerEarShape.closePath();
+
+    const innerEarGeo = new THREE.ExtrudeGeometry(innerEarShape, {
+      depth: 0.02,
+      bevelEnabled: false
+    });
+    innerEarGeo.center();
+
+    function createEar(side) {
+      const earPivot = new THREE.Group();
+      earPivot.position.set(side * 0.50, 0.78, 0.04);
+      earPivot.rotation.z = -side * 0.16;
+
+      const outerMesh = new THREE.Mesh(outerEarGeo, furMaterial);
+      outerMesh.position.y = 0.18;
+      earPivot.add(outerMesh);
+
+      const innerMesh = new THREE.Mesh(innerEarGeo, innerEarMaterial);
+      // 往前偏移 Z 軸 (+0.02 超過外耳前面)，避免與外耳穿模
+      innerMesh.position.set(0, 0.16, 0.15);
+      earPivot.add(innerMesh);
+
+      return earPivot;
+    }
+
+    const leftEar = createEar(-1);
+    const rightEar = createEar(1);
+    bodyGroup.add(leftEar, rightEar);
+
+    // (3) 眼睛：兩個平塗暖黃色圓角長方形（#f4c430）
+    const eyeGeo = new RoundedBoxGeometry(0.19, 0.30, 0.05, 3, 0.045);
+    const leftEye = new THREE.Mesh(eyeGeo, eyeMaterial);
+    leftEye.position.set(-0.34, 0.10, 0.745);
+
+    const rightEye = new THREE.Mesh(eyeGeo, eyeMaterial);
+    rightEye.position.set(0.34, 0.10, 0.745);
+
+    bodyGroup.add(leftEye, rightEye);
+
+    // (4) 鼻子：平塗柔粉倒三角形（#e89eb0）
+    const noseShape = new THREE.Shape();
+    noseShape.moveTo(-0.085, 0.055);
+    noseShape.lineTo(0.085, 0.055);
+    noseShape.lineTo(0.0, -0.065);
+    noseShape.closePath();
+
+    const noseGeo = new THREE.ExtrudeGeometry(noseShape, {
+      depth: 0.03,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.012,
+      bevelSegments: 3
+    });
+    noseGeo.center();
+
+    const noseMesh = new THREE.Mesh(noseGeo, noseMaterial);
+    noseMesh.position.set(0, -0.10, 0.76);
+    bodyGroup.add(noseMesh);
+
+    // (4.5) 臉頰兩側小鬍鬚（縮短並上移至與鼻子齊平，避免與小手重疊）
+    const whiskerGeo = new RoundedBoxGeometry(0.14, 0.02, 0.015, 2, 0.008);
+    function createWhiskers(side) {
+      const whiskerGroup = new THREE.Group();
+      const angles = [0.16, 0.0, -0.16];
+      const yOffsets = [-0.04, -0.10, -0.16];
+
+      angles.forEach((angle, idx) => {
+        const w = new THREE.Mesh(whiskerGeo, whiskerMaterial);
+        w.position.set(side * 0.65, yOffsets[idx], 0.765);
+        w.rotation.z = side * angle;
+        whiskerGroup.add(w);
+      });
+      return whiskerGroup;
+    }
+    bodyGroup.add(createWhiskers(-1), createWhiskers(1));
+
+    // (5) 雙手：無身體無腳，圓滾滾小短手接在正面左右偏下方，加上肉球小圓點與灰白弧線區隔臉部
+    const pawPadMainGeo = new THREE.CircleGeometry(0.052, 16);
+    const pawToeGeo = new THREE.CircleGeometry(0.02, 12);
+    const pawRimGeo = new THREE.RingGeometry(0.155, 0.172, 24, 1, Math.PI * 0.15, Math.PI * 0.7);
+
+    function createPaw(side) {
+      const pawPivot = new THREE.Group();
+      pawPivot.position.set(side * 0.62, -0.46, 0.64);
+
+      const pawGeo = new THREE.SphereGeometry(0.165, 20, 16);
+      const pawMesh = new THREE.Mesh(pawGeo, furMaterial);
+      pawMesh.scale.set(1.02, 0.92, 1.28);
+      pawMesh.position.set(0, -0.02, 0.08);
+      pawPivot.add(pawMesh);
+
+      // 手掌正面淡淡的低飽和粉色肉球（主肉球 + 3 顆小趾墊）
+      const padGroup = new THREE.Group();
+      padGroup.position.set(0, -0.03, 0.295);
+
+      const mainPad = new THREE.Mesh(pawPadMainGeo, pawPadMaterial);
+      mainPad.scale.set(1.15, 0.9, 1.0);
+      mainPad.position.set(0, -0.025, 0);
+      padGroup.add(mainPad);
+
+      const toeOffsets = [
+        [-0.052, 0.045],
+        [0.0, 0.062],
+        [0.052, 0.045]
+      ];
+      toeOffsets.forEach(([tx, ty]) => {
+        const toe = new THREE.Mesh(pawToeGeo, pawPadMaterial);
+        toe.position.set(tx, ty, 0);
+        padGroup.add(toe);
+      });
+      pawPivot.add(padGroup);
+
+      // 上緣細微灰白弧線描邊，讓小手和臉部清楚區隔
+      const rimArc = new THREE.Mesh(pawRimGeo, pawRimMaterial);
+      rimArc.position.set(0, -0.02, 0.21);
+      rimArc.scale.set(1.0, 0.92, 1.0);
+      pawPivot.add(rimArc);
+
+      return pawPivot;
+    }
+
+    const leftPaw = createPaw(-1);
+    const rightPaw = createPaw(1);
+    bodyGroup.add(leftPaw, rightPaw);
+
+    // (6) 尾巴：往右方伸長並向上翹成可愛的 S 弧度，正面視角也能清楚看到擺動
+    const tailPivot = new THREE.Group();
+    tailPivot.position.set(0, -0.36, -0.70);
+    bodyGroup.add(tailPivot);
+
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.0, 0.0, 0.0),
+      new THREE.Vector3(0.35, -0.08, -0.35),
+      new THREE.Vector3(0.95, -0.05, -0.42),
+      new THREE.Vector3(1.38, 0.30, -0.25),
+      new THREE.Vector3(1.48, 0.74, -0.10),
+      new THREE.Vector3(1.32, 0.96, -0.05)
+    ]);
+
+    const tailGeo = new THREE.TubeGeometry(tailCurve, 40, 0.072, 12, false);
+    const tailMesh = new THREE.Mesh(tailGeo, furMaterial);
+    tailPivot.add(tailMesh);
+
+    const tailTipGeo = new THREE.SphereGeometry(0.072, 12, 12);
+    const tailTip = new THREE.Mesh(tailTipGeo, furMaterial);
+    tailTip.position.copy(tailCurve.getPoint(1));
+    tailPivot.add(tailTip);
+
+    // ==========================================
+    // 3.5 輔助視覺道具：代辦提醒雲朵 + 慶祝藍色螢光棒與星光粒子
+    // ==========================================
+    // --- (A) 代辦提醒：左上方白色雲朵 + 暖琥珀金黃色驚嘆號 (#f5a623) ---
+    const todoCloudGroup = new THREE.Group();
+    todoCloudGroup.position.set(-1.38, 1.18, 0.35);
+    todoCloudGroup.scale.setScalar(0);
+    todoCloudGroup.visible = false;
+    catRoot.add(todoCloudGroup);
+
+    const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const cloudPuffs = [
+      { r: 0.28, x: 0.0, y: 0.04 },
+      { r: 0.24, x: -0.24, y: -0.03 },
+      { r: 0.24, x: 0.24, y: -0.03 },
+      { r: 0.20, x: -0.14, y: 0.16 },
+      { r: 0.21, x: 0.13, y: 0.15 }
+    ];
+    cloudPuffs.forEach(({ r, x, y }) => {
+      const puff = new THREE.Mesh(new THREE.CircleGeometry(r, 24), cloudMat);
+      puff.position.set(x, y, 0);
+      todoCloudGroup.add(puff);
+    });
+    // 雲朵底部補平矩形
+    const cloudBase = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.24), cloudMat);
+    cloudBase.position.set(0, -0.14, 0);
+    todoCloudGroup.add(cloudBase);
+
+    // 兩顆引導小泡泡指向貓咪頭頂
+    const dot1 = new THREE.Mesh(new THREE.CircleGeometry(0.075, 16), cloudMat);
+    dot1.position.set(0.36, -0.30, 0);
+    const dot2 = new THREE.Mesh(new THREE.CircleGeometry(0.045, 14), cloudMat);
+    dot2.position.set(0.48, -0.42, 0);
+    todoCloudGroup.add(dot1, dot2);
+
+    // 中央暖琥珀金黃色驚嘆號 (!)
+    const exclaimPivot = new THREE.Group();
+    exclaimPivot.position.set(0, 0.02, 0.03);
+    todoCloudGroup.add(exclaimPivot);
+
+    const exclaimMat = new THREE.MeshBasicMaterial({ color: 0xf5a623 });
+    const exclaimBar = new THREE.Mesh(
+      new RoundedBoxGeometry(0.085, 0.24, 0.02, 2, 0.03),
+      exclaimMat
+    );
+    exclaimBar.position.set(0, 0.07, 0);
+    const exclaimDot = new THREE.Mesh(new THREE.CircleGeometry(0.048, 16), exclaimMat);
+    exclaimDot.position.set(0, -0.13, 0.012);
+    exclaimPivot.add(exclaimBar, exclaimDot);
+
+    // --- (B) 慶祝：藍色發光螢光棒（亮白青核心 + 電光藍漸層光暈 + 深灰握把）---
+    function createGlowstick() {
+      const stickGroup = new THREE.Group();
+
+      // 深灰握把
+      const handleGeo = new THREE.CylinderGeometry(0.034, 0.036, 0.14, 14);
+      const handleMat = new THREE.MeshBasicMaterial({ color: 0x3b3b46 });
+      const handle = new THREE.Mesh(handleGeo, handleMat);
+      handle.position.y = 0.07;
+      stickGroup.add(handle);
+
+      // 內層亮白青核心
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xe6ffff });
+      const coreCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.44, 14), coreMat);
+      coreCyl.position.y = 0.36;
+      const coreTip = new THREE.Mesh(new THREE.SphereGeometry(0.025, 12, 12), coreMat);
+      coreTip.position.y = 0.58;
+      stickGroup.add(coreCyl, coreTip);
+
+      // 中層電光藍光暈
+      const innerGlowMat = new THREE.MeshBasicMaterial({
+        color: 0x00b4ff,
+        transparent: true,
+        opacity: 0.58,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const innerGlowCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.47, 16), innerGlowMat);
+      innerGlowCyl.position.y = 0.36;
+      const innerGlowTip = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 12), innerGlowMat);
+      innerGlowTip.position.y = 0.59;
+      stickGroup.add(innerGlowCyl, innerGlowTip);
+
+      // 外層螢光藍漸層光暈
+      const outerGlowMat = new THREE.MeshBasicMaterial({
+        color: 0x2563eb,
+        transparent: true,
+        opacity: 0.30,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const outerGlowCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.52, 16), outerGlowMat);
+      outerGlowCyl.position.y = 0.36;
+      const outerGlowTip = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 12), outerGlowMat);
+      outerGlowTip.position.y = 0.60;
+      stickGroup.add(outerGlowCyl, outerGlowTip);
+
+      // 記錄螢光棒中上段位置以便生成星光亮粉
+      const midMarker = new THREE.Object3D();
+      midMarker.position.set(0, 0.36, 0);
+      const tipMarker = new THREE.Object3D();
+      tipMarker.position.set(0, 0.56, 0);
+      stickGroup.add(midMarker, tipMarker);
+      stickGroup.userData.midMarker = midMarker;
+      stickGroup.userData.tipMarker = tipMarker;
+
+      stickGroup.visible = false;
+      stickGroup.scale.setScalar(0);
+      return stickGroup;
+    }
+
+    // 貼在左右手掌正面（Z 軸往前至手掌與肉球前側），隨雙手同步上下揮舞
+    const leftGlowstick = createGlowstick();
+    leftGlowstick.position.set(-0.02, -0.04, 0.34);
+    leftGlowstick.rotation.set(0.18, 0, 0.12);
+    leftPaw.add(leftGlowstick);
+
+    const rightGlowstick = createGlowstick();
+    rightGlowstick.position.set(0.02, -0.04, 0.34);
+    rightGlowstick.rotation.set(0.18, 0, -0.12);
+    rightPaw.add(rightGlowstick);
+
+    // --- (C) 獨立 2D Canvas 星光亮粉粒子系統（細緻四角星芒 + 光塵，無 drop-shadow 描邊）---
+    const particleCanvas = document.getElementById('particle-canvas');
+    const pCtx = particleCanvas.getContext('2d');
+    let pDpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resizeParticleCanvas() {
+      pDpr = Math.min(window.devicePixelRatio || 1, 2);
+      particleCanvas.width = window.innerWidth * pDpr;
+      particleCanvas.height = window.innerHeight * pDpr;
+      pCtx.setTransform(pDpr, 0, 0, pDpr, 0, 0);
+    }
+    resizeParticleCanvas();
+
+    const starParticles = [];
+    const starColors = ['#ffffff', '#e0f2fe', '#7dd3fc', '#38bdf8'];
+    const tempWorldPos = new THREE.Vector3();
+    const tempWorldPos2 = new THREE.Vector3();
+    let starSpawnAccum = 0;
+
+    function spawnStarParticle(stickGroup) {
+      stickGroup.userData.midMarker.getWorldPosition(tempWorldPos);
+      stickGroup.userData.tipMarker.getWorldPosition(tempWorldPos2);
+
+      // 在螢光棒中上段隨機取一點並投影至 2D 螢幕座標
+      const tPos = Math.random();
+      tempWorldPos.lerp(tempWorldPos2, tPos);
+      tempWorldPos.project(camera);
+
+      const screenX = (tempWorldPos.x * 0.5 + 0.5) * window.innerWidth;
+      const screenY = (-tempWorldPos.y * 0.5 + 0.5) * window.innerHeight;
+
+      const petRatio = (typeof displaySettings !== 'undefined' ? displaySettings.petScale : 100) / 100;
+      const isStar = Math.random() < 0.58; // 混合四角星芒 ✦ 與微小圓點光塵
+      const color = starColors[Math.floor(Math.random() * starColors.length)];
+      const angle = Math.random() * Math.PI * 2;
+      const speed = (14 + Math.random() * 34) * (0.7 + 0.3 * petRatio);
+
+      starParticles.push({
+        x: screenX + (Math.random() - 0.5) * 8 * petRatio,
+        y: screenY + (Math.random() - 0.5) * 8 * petRatio,
+        vx: Math.cos(angle) * speed * 0.75,
+        vy: (-16 - Math.random() * 36) * (0.7 + 0.3 * petRatio) + Math.sin(angle) * 10,
+        size: (isStar ? (2.4 + Math.random() * 3.0) : (1.2 + Math.random() * 1.6)) * (0.75 + 0.25 * petRatio),
+        isStar,
+        color,
+        rotation: Math.random() * Math.PI,
+        rotSpeed: (Math.random() - 0.5) * 2.2,
+        twinkleOffset: Math.random() * Math.PI * 2,
+        life: 0,
+        maxLife: 0.75 + Math.random() * 0.5
+      });
+    }
+
+    function drawFourPointStar(ctx, radius) {
+      const inner = radius * 0.24;
+      ctx.beginPath();
+      ctx.moveTo(0, -radius);
+      ctx.quadraticCurveTo(inner, -inner, radius, 0);
+      ctx.quadraticCurveTo(inner, inner, 0, radius);
+      ctx.quadraticCurveTo(-inner, inner, -radius, 0);
+      ctx.quadraticCurveTo(-inner, -inner, 0, -radius);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // ==========================================
+    // 4. 狀態機、休眠計時器與 Test 分頁連動
+    // ==========================================
+    // 支援狀態: 'idle' | 'wave' | 'alarm' | 'sleep' | 'todo_reminder' | 'celebrate'
+    let currentMode = 'idle';
+    let modeTimeout = null;
+    let inactivityTimeout = null;
+
+    let cloudAnimScale = 0;
+    let todoStartTime = 0;
+    let glowstickAnimScale = 0;
+    let celebrateStartTime = 0;
+
+    const testStateReadout = document.getElementById('test-state-readout');
+    const testButtons = document.querySelectorAll('.test-btn');
+
+    function updateTestUI() {
+      const displayState = isDragging ? 'drag' : currentMode;
+      testStateReadout.textContent = `State: ${displayState}`;
+      testButtons.forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.mode === currentMode && !isDragging);
+      });
+    }
+
+    function resetInactivityTimer() {
+      if (inactivityTimeout) clearTimeout(inactivityTimeout);
+      inactivityTimeout = setTimeout(() => {
+        if (!isDragging && currentMode !== 'sleep') {
+          setMode('sleep');
+        }
+      }, 120000); // 2 分鐘無任何互動自動進入休眠
+    }
+
+    function setMode(nextMode) {
+      // 慶祝模式在 5 秒內再次觸發：無縫重置 5 秒計時，不重頭閃爍動作
+      if (nextMode === 'celebrate' && currentMode === 'celebrate') {
+        if (modeTimeout) clearTimeout(modeTimeout);
+        modeTimeout = setTimeout(() => setMode('idle'), 5000);
+        resetInactivityTimer();
+        return;
+      }
+
+      if (modeTimeout) {
+        clearTimeout(modeTimeout);
+        modeTimeout = null;
+      }
+
+      currentMode = nextMode;
+      updateTestUI();
+
+      if (nextMode === 'wave') {
+        modeTimeout = setTimeout(() => setMode('idle'), 2000);
+      } else if (nextMode === 'alarm') {
+        modeTimeout = setTimeout(() => setMode('idle'), 60000);
+      } else if (nextMode === 'todo_reminder') {
+        todoStartTime = clock.elapsedTime;
+      } else if (nextMode === 'celebrate') {
+        celebrateStartTime = clock.elapsedTime;
+        modeTimeout = setTimeout(() => setMode('idle'), 5000);
+      }
+
+      if (nextMode !== 'sleep') {
+        resetInactivityTimer();
+      }
+    }
+
+    function recordUserInteraction(isTestButton = false) {
+      resetInactivityTimer();
+      if (!isTestButton && (currentMode === 'alarm' || currentMode === 'todo_reminder' || currentMode === 'sleep')) {
+        setMode('idle');
+        return true; // 中斷進行中的提醒或喚醒休眠
+      }
+      return false;
+    }
+
+    testButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.mode;
+        if (mode === 'sleep') {
+          if (inactivityTimeout) clearTimeout(inactivityTimeout);
+          setMode('sleep');
+        } else {
+          resetInactivityTimer();
+          setMode(mode);
+        }
+      });
+    });
+
+    resetInactivityTimer();
+
+    // ==========================================
+    // 5. 滑鼠短按揮手 vs 拖曳（被拎起搖晃）判定
+    // ==========================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+    const planeIntersect = new THREE.Vector3();
+
+    let pointerActive = false;
+    let isDragging = false;
+    let downTime = 0;
+    let downClientX = 0;
+    let downClientY = 0;
+    let maxMoveDist = 0;
+    let wasInterruptedOnDown = false;
+
+    const dragOffset = new THREE.Vector3();
+    const targetPos = new THREE.Vector3(0, 0, 0);
+    let prevTargetX = 0;
+    let dragVelX = 0;
+
+    function updatePointer(event) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    const STORAGE_ROTATION_KEY = 'aipet_rotation_v1';
+    const MAX_USER_PITCH = THREE.MathUtils.degToRad(25);
+    let userYaw = 0;
+    let userPitch = 0;
+
+    try {
+      const savedRot = JSON.parse(localStorage.getItem(STORAGE_ROTATION_KEY));
+      if (savedRot && typeof savedRot.userYaw === 'number' && typeof savedRot.userPitch === 'number') {
+        userYaw = savedRot.userYaw;
+        userPitch = THREE.MathUtils.clamp(savedRot.userPitch, -MAX_USER_PITCH, MAX_USER_PITCH);
+      }
+    } catch (_) {}
+
+    function applyUserRotation() {
+      catRoot.rotation.y = userYaw;
+      catRoot.rotation.x = userPitch;
+    }
+
+    function saveUserRotation() {
+      try {
+        localStorage.setItem(STORAGE_ROTATION_KEY, JSON.stringify({ userYaw, userPitch }));
+      } catch (_) {}
+    }
+
+    applyUserRotation();
+
+    let isRotatingCat = false;
+    let rotLastX = 0;
+    let rotLastY = 0;
+
+    // 僅在 3D 畫布上阻止預設右鍵選單，保留 To-Do 清單項目的自訂右鍵選單
+    renderer.domElement.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (event) => {
+      updatePointer(event);
+      raycaster.setFromCamera(pointer, camera);
+
+      const hits = raycaster.intersectObject(bodyGroup, true);
+      if (hits.length === 0) return;
+
+      if (event.button === 2) {
+        // 右鍵按住黑貓：原地旋轉朝向
+        isRotatingCat = true;
+        rotLastX = event.clientX;
+        rotLastY = event.clientY;
+        renderer.domElement.setPointerCapture(event.pointerId);
+        recordUserInteraction(false);
+        updateMousePassThrough(event.clientX, event.clientY);
+        return;
+      }
+
+      if (event.button !== 0) return;
+      if (hits.length > 0) {
+        pointerActive = true;
+        isDragging = false;
+        downTime = performance.now();
+        downClientX = event.clientX;
+        downClientY = event.clientY;
+        maxMoveDist = 0;
+
+        wasInterruptedOnDown = recordUserInteraction(false);
+        renderer.domElement.setPointerCapture(event.pointerId);
+
+        const camDir = new THREE.Vector3();
+        camera.getWorldDirection(camDir);
+        dragPlane.setFromNormalAndCoplanarPoint(camDir.negate(), catRoot.position);
+
+        if (raycaster.ray.intersectPlane(dragPlane, planeIntersect)) {
+          dragOffset.copy(catRoot.position).sub(planeIntersect);
+        }
+      }
+    });
+
+    renderer.domElement.addEventListener('pointermove', (event) => {
+      if (isRotatingCat) {
+        const dx = event.clientX - rotLastX;
+        const dy = event.clientY - rotLastY;
+        rotLastX = event.clientX;
+        rotLastY = event.clientY;
+
+        userYaw += dx * 0.012;
+        userPitch = THREE.MathUtils.clamp(userPitch + dy * 0.008, -MAX_USER_PITCH, MAX_USER_PITCH);
+        applyUserRotation();
+        resetInactivityTimer();
+        return;
+      }
+
+      if (!pointerActive) return;
+
+      const dist = Math.hypot(event.clientX - downClientX, event.clientY - downClientY);
+      if (dist > maxMoveDist) maxMoveDist = dist;
+
+      const elapsed = performance.now() - downTime;
+      // 超過移動門檻（或按住超過 200ms 且有移動）即判定為拖曳
+      if (!isDragging && (maxMoveDist > 6 || (elapsed > 200 && maxMoveDist > 2))) {
+        isDragging = true;
+        container.classList.add('dragging');
+        if (currentMode === 'wave') {
+          setMode('idle');
+        } else {
+          updateTestUI();
+        }
+      }
+
+      if (!isDragging) return;
+      resetInactivityTimer();
+      updatePointer(event);
+      raycaster.setFromCamera(pointer, camera);
+
+      if (raycaster.ray.intersectPlane(dragPlane, planeIntersect)) {
+        targetPos.copy(planeIntersect).add(dragOffset);
+        const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * camera.position.z;
+        const halfW = halfH * camera.aspect;
+        const pad = 0.28 * (displaySettings.petScale / 100);
+        targetPos.x = THREE.MathUtils.clamp(targetPos.x, -(halfW - pad), halfW - pad);
+        targetPos.y = THREE.MathUtils.clamp(targetPos.y, -(halfH - pad), halfH - pad);
+        targetPos.z = THREE.MathUtils.clamp(targetPos.z, -0.8, 0.8);
+      }
+    });
+
+    function endPointer(event) {
+      if (isRotatingCat) {
+        isRotatingCat = false;
+        saveUserRotation();
+        if (event && renderer.domElement.hasPointerCapture(event.pointerId)) {
+          renderer.domElement.releasePointerCapture(event.pointerId);
+        }
+        if (event) {
+          updateMousePassThrough(event.clientX, event.clientY);
+        }
+        return;
+      }
+
+      if (!pointerActive) return;
+      const elapsed = performance.now() - downTime;
+      const wasDrag = isDragging;
+
+      pointerActive = false;
+      isDragging = false;
+      container.classList.remove('dragging');
+
+      if (event && renderer.domElement.hasPointerCapture(event.pointerId)) {
+        renderer.domElement.releasePointerCapture(event.pointerId);
+      }
+
+      if (event) {
+        updateMousePassThrough(event.clientX, event.clientY);
+      }
+
+      if (wasDrag) {
+        // 拖曳放開後直接回待機（不觸發揮手）
+        if (currentMode !== 'idle') setMode('idle');
+        else updateTestUI();
+      } else if (elapsed <= 200 && maxMoveDist <= 6) {
+        // 200ms 內幾乎無移動放開：判定為短按揮手打招呼（若非剛中斷提醒/喚醒）
+        if (!wasInterruptedOnDown) {
+          setMode('wave');
+        }
+      }
+    }
+
+    renderer.domElement.addEventListener('pointerup', endPointer);
+    renderer.domElement.addEventListener('pointercancel', endPointer);
+
+    // ==========================================
+    // 6. 主動畫迴圈（7 種狀態動畫 + 眨眼 + 粒子）
+    // ==========================================
+    let nextBlinkTime = 2.0;
+    let blinkProgress = -1;
+
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      // --- 眨眼與休眠眼睛控制 ---
+      let targetEyeScaleY = 1.0;
+      if (currentMode === 'sleep' && !isDragging) {
+        targetEyeScaleY = 0.07; // 休眠：壓扁成細細水平線 (— —)
+        blinkProgress = -1;
+      } else {
+        if (blinkProgress < 0 && t >= nextBlinkTime) {
+          blinkProgress = 0;
+        }
+        if (blinkProgress >= 0) {
+          blinkProgress += dt / 0.16;
+          if (blinkProgress >= 1) {
+            blinkProgress = -1;
+            nextBlinkTime = t + 2.4 + Math.random() * 2.5;
+          } else {
+            const closeAmount = Math.sin(blinkProgress * Math.PI);
+            targetEyeScaleY = THREE.MathUtils.lerp(1.0, 0.08, closeAmount);
+          }
+        }
+      }
+      leftEye.scale.y = THREE.MathUtils.lerp(leftEye.scale.y, targetEyeScaleY, 0.35);
+      rightEye.scale.y = THREE.MathUtils.lerp(rightEye.scale.y, targetEyeScaleY, 0.35);
+
+      // --- 位置與拖曳速度追蹤 ---
+      catRoot.position.lerp(targetPos, isDragging ? 0.25 : 0.1);
+      dragVelX = THREE.MathUtils.lerp(dragVelX, (targetPos.x - prevTargetX) / Math.max(dt, 0.001), 0.2);
+      prevTargetX = targetPos.x;
+
+      // --- 目標動畫參數預設 ---
+      let targetBodyY = 0;
+      let targetScaleX = 1;
+      let targetScaleY = 1;
+      let targetScaleZ = 1;
+      let targetBodyRotX = 0;
+      let targetBodyRotY = 0;
+      let targetBodyRotZ = 0;
+
+      let leftEarRotZ = 0.16;
+      let rightEarRotZ = -0.16;
+
+      let leftPawX = -0.62;
+      let leftPawY = -0.46;
+      let leftPawRotX = 0;
+      let leftPawRotZ = 0;
+
+      let rightPawX = 0.62;
+      let rightPawY = -0.46;
+      let rightPawRotX = 0;
+      let rightPawRotZ = 0;
+
+      let leftStickRotZ = 0.25;
+      let rightStickRotZ = -0.25;
+
+      let tailRotY = 0;
+      let tailRotZ = 0;
+
+      if (isDragging) {
+        // 2. 拖曳中：被拎起搖晃
+        targetBodyY = Math.sin(t * 9.0) * 0.03;
+        targetBodyRotZ = THREE.MathUtils.clamp(-dragVelX * 0.035, -0.35, 0.35) + Math.sin(t * 10.0) * 0.08;
+        targetBodyRotX = 0.08;
+        targetBodyRotY = THREE.MathUtils.clamp(dragVelX * 0.025, -0.3, 0.3);
+
+        leftPawY = -0.30;
+        rightPawY = -0.30;
+        leftPawRotX = -0.55 + Math.sin(t * 16.0) * 0.35;
+        rightPawRotX = -0.55 + Math.sin(t * 16.0 + Math.PI) * 0.35;
+        leftPawRotZ = 0.28 + Math.cos(t * 14.0) * 0.22;
+        rightPawRotZ = -0.28 - Math.cos(t * 14.0) * 0.22;
+
+        tailRotY = Math.sin(t * 12.0) * 0.55;
+        tailRotZ = Math.cos(t * 12.0) * 0.25;
+      } else if (currentMode === 'alarm') {
+        // 3. 鬧鐘提醒：原地跳動＋尾巴快速甩動
+        const hop = Math.abs(Math.sin(t * 6.5));
+        targetBodyY = hop * 0.34;
+        const stretch = (hop - 0.5) * 0.08;
+        targetScaleY = 1.0 + stretch;
+        targetScaleX = 1.0 - stretch * 0.5;
+        targetScaleZ = 1.0 - stretch * 0.5;
+        targetBodyRotZ = Math.sin(t * 6.5) * 0.06;
+
+        leftPawY = -0.40 + hop * 0.08;
+        rightPawY = -0.40 + hop * 0.08;
+        leftPawRotX = -0.35 - hop * 0.4;
+        rightPawRotX = -0.35 - hop * 0.4;
+        leftPawRotZ = 0.18;
+        rightPawRotZ = -0.18;
+
+        tailRotY = Math.sin(t * 15.0) * 0.65;
+        tailRotZ = Math.cos(t * 15.0) * 0.28;
+      } else if (currentMode === 'sleep') {
+        // 4. 休眠：微微往下沉並壓扁、頭微歪、慢深呼吸、耳朵微外垂、尾巴靜止偶爾輕抽動
+        const slowBreath = Math.sin(t * 1.1) * 0.032;
+        targetBodyY = -0.14 + slowBreath * 0.4;
+        targetScaleX = 1.07 + slowBreath;
+        targetScaleY = 0.90 - slowBreath * 0.6;
+        targetScaleZ = 1.05 + slowBreath;
+
+        targetBodyRotZ = 0.14;
+        targetBodyRotX = 0.08;
+
+        leftEarRotZ = 0.30;
+        rightEarRotZ = -0.30;
+
+        leftPawY = -0.48;
+        rightPawY = -0.48;
+        leftPawRotX = 0.12;
+        rightPawRotX = 0.12;
+
+        // 尾巴幾乎靜止，偶爾輕微抽動
+        const twitchCycle = t % 6.0;
+        const twitch = twitchCycle < 0.35 ? Math.sin((twitchCycle / 0.35) * Math.PI * 2) * 0.12 : 0;
+        tailRotY = 0.05 + twitch;
+        tailRotZ = -0.06;
+      } else if (currentMode === 'todo_reminder') {
+        // 5. 代辦事項提醒：轉頭看左上雲朵再回正面、耳朵豎起微動、雙手胸前交替輕拍、尾巴中速節奏擺動
+        const lookPhase = (Math.sin(t * 1.8) + 1) * 0.5; // 0~1 平滑來回
+        targetBodyY = Math.sin(t * 3.0) * 0.035;
+        targetBodyRotY = -0.22 * lookPhase;
+        targetBodyRotZ = 0.08 * lookPhase;
+        targetBodyRotX = -0.06 * lookPhase;
+
+        // 耳朵警覺豎起微動
+        leftEarRotZ = 0.08 + Math.sin(t * 8.0) * 0.04;
+        rightEarRotZ = -0.08 - Math.sin(t * 8.0) * 0.04;
+
+        // 雙手在胸前交替輕拍（敲桌子提醒）
+        const patL = Math.max(0, Math.sin(t * 8.0));
+        const patR = Math.max(0, Math.sin(t * 8.0 + Math.PI));
+        leftPawY = -0.40 + patL * 0.09;
+        rightPawY = -0.40 + patR * 0.09;
+        leftPawRotX = -0.25 - patL * 0.35;
+        rightPawRotX = -0.25 - patR * 0.35;
+        leftPawRotZ = -0.10;
+        rightPawRotZ = 0.10;
+
+        tailRotY = Math.sin(t * 5.2) * 0.38;
+        tailRotZ = Math.cos(t * 5.2) * 0.14;
+      } else if (currentMode === 'celebrate') {
+        // 6. 慶祝：雙手拿藍色螢光棒同方向同步上下揮舞、開心 Q 彈跳、頭左右輕擺
+        const beat = t * 7.5;
+        const hop = Math.abs(Math.sin(beat));
+        targetBodyY = hop * 0.24;
+        const stretch = (hop - 0.5) * 0.10;
+        targetScaleY = 1.0 + stretch;
+        targetScaleX = 1.0 - stretch * 0.5;
+        targetScaleZ = 1.0 - stretch * 0.5;
+
+        targetBodyRotZ = Math.sin(beat * 0.5) * 0.12;
+        targetBodyRotY = Math.sin(beat * 0.5) * 0.08;
+
+        // 雙手向左右外側張開避免遮擋臉頰與鬍鬚，以握把底端為軸心同步進行扇形軌跡揮舞
+        const fanWave = (Math.sin(beat) + 1) * 0.5; // 0(斜上) <-> 1(外側平舉)
+        leftPawX = -0.84;
+        rightPawX = 0.84;
+        leftPawY = -0.34 + (1 - fanWave) * 0.05;
+        rightPawY = -0.34 + (1 - fanWave) * 0.05;
+        leftPawRotX = -0.18;
+        rightPawRotX = -0.18;
+        leftPawRotZ = 0.04 + fanWave * 0.14;
+        rightPawRotZ = -0.04 - fanWave * 0.14;
+
+        // 左棒 +0.25 ~ +1.40 rad、右棒 -0.25 ~ -1.40 rad 同步對稱扇形揮舞
+        leftStickRotZ = THREE.MathUtils.lerp(0.25, 1.40, fanWave);
+        rightStickRotZ = -THREE.MathUtils.lerp(0.25, 1.40, fanWave);
+
+        tailRotY = Math.sin(t * 10.0) * 0.52;
+        tailRotZ = Math.cos(t * 10.0) * 0.20;
+      } else if (currentMode === 'wave') {
+        // 2a. 短按：揮手打招呼
+        targetBodyY = Math.sin(t * 2.4) * 0.05;
+        const breathe = Math.sin(t * 2.4) * 0.018;
+        targetScaleX = 1 + breathe;
+        targetScaleY = 1 - breathe * 0.5;
+        targetScaleZ = 1 + breathe;
+
+        targetBodyRotZ = -0.10 + Math.sin(t * 3.0) * 0.03;
+        targetBodyRotY = 0.08;
+
+        leftPawRotX = Math.sin(t * 2.4) * 0.06;
+        rightPawY = -0.26;
+        rightPawRotX = -0.85;
+        rightPawRotZ = -0.35 + Math.sin(t * 9.0) * 0.45;
+
+        tailRotY = Math.sin(t * 4.5) * 0.36;
+        tailRotZ = Math.sin(t * 2.2) * 0.10;
+      } else {
+        // 1. 待機（idle）
+        targetBodyY = Math.sin(t * 1.6) * 0.065;
+        const breathe = Math.sin(t * 2.2) * 0.02;
+        targetScaleX = 1 + breathe;
+        targetScaleY = 1 - breathe * 0.6;
+        targetScaleZ = 1 + breathe;
+
+        targetBodyRotZ = Math.sin(t * 0.9) * 0.025;
+        targetBodyRotX = Math.cos(t * 1.1) * 0.02;
+
+        leftPawRotX = Math.sin(t * 1.6) * 0.06;
+        rightPawRotX = Math.sin(t * 1.6 + 0.4) * 0.06;
+
+        tailRotY = Math.sin(t * 2.0) * 0.28;
+        tailRotZ = Math.cos(t * 1.5) * 0.08;
+      }
+
+      // --- 平滑套用貓咪各部位變換 ---
+      bodyGroup.position.y = THREE.MathUtils.lerp(bodyGroup.position.y, targetBodyY, 0.18);
+      bodyGroup.scale.x = THREE.MathUtils.lerp(bodyGroup.scale.x, targetScaleX, 0.18);
+      bodyGroup.scale.y = THREE.MathUtils.lerp(bodyGroup.scale.y, targetScaleY, 0.18);
+      bodyGroup.scale.z = THREE.MathUtils.lerp(bodyGroup.scale.z, targetScaleZ, 0.18);
+
+      bodyGroup.rotation.x = THREE.MathUtils.lerp(bodyGroup.rotation.x, targetBodyRotX, 0.15);
+      bodyGroup.rotation.y = THREE.MathUtils.lerp(bodyGroup.rotation.y, targetBodyRotY, 0.15);
+      bodyGroup.rotation.z = THREE.MathUtils.lerp(bodyGroup.rotation.z, targetBodyRotZ, 0.15);
+
+      leftEar.rotation.z = THREE.MathUtils.lerp(leftEar.rotation.z, leftEarRotZ, 0.15);
+      rightEar.rotation.z = THREE.MathUtils.lerp(rightEar.rotation.z, rightEarRotZ, 0.15);
+
+      leftPaw.position.x = THREE.MathUtils.lerp(leftPaw.position.x, leftPawX, 0.2);
+      leftPaw.position.y = THREE.MathUtils.lerp(leftPaw.position.y, leftPawY, 0.2);
+      leftPaw.rotation.x = THREE.MathUtils.lerp(leftPaw.rotation.x, leftPawRotX, 0.22);
+      leftPaw.rotation.z = THREE.MathUtils.lerp(leftPaw.rotation.z, leftPawRotZ, 0.22);
+
+      rightPaw.position.x = THREE.MathUtils.lerp(rightPaw.position.x, rightPawX, 0.2);
+      rightPaw.position.y = THREE.MathUtils.lerp(rightPaw.position.y, rightPawY, 0.2);
+      rightPaw.rotation.x = THREE.MathUtils.lerp(rightPaw.rotation.x, rightPawRotX, 0.22);
+      rightPaw.rotation.z = THREE.MathUtils.lerp(rightPaw.rotation.z, rightPawRotZ, 0.22);
+
+      leftGlowstick.rotation.z = THREE.MathUtils.lerp(leftGlowstick.rotation.z, leftStickRotZ, 0.28);
+      rightGlowstick.rotation.z = THREE.MathUtils.lerp(rightGlowstick.rotation.z, rightStickRotZ, 0.28);
+
+      tailPivot.rotation.y = THREE.MathUtils.lerp(tailPivot.rotation.y, tailRotY, 0.22);
+      tailPivot.rotation.z = THREE.MathUtils.lerp(tailPivot.rotation.z, tailRotZ, 0.22);
+
+      // --- 代辦雲朵 Q 彈動畫與驚嘆號跳動 ---
+      const showCloud = currentMode === 'todo_reminder' && !isDragging;
+      if (showCloud) {
+        todoCloudGroup.visible = true;
+        const elapsedCloud = t - todoStartTime;
+        // 帶一點 Q 彈 overshoot 的縮放曲線
+        const targetCloudScale = elapsedCloud < 0.35
+          ? 1.0 + Math.sin((elapsedCloud / 0.35) * Math.PI) * 0.18
+          : 1.0;
+        cloudAnimScale = THREE.MathUtils.lerp(cloudAnimScale, targetCloudScale, 0.24);
+        todoCloudGroup.scale.setScalar(cloudAnimScale);
+
+        exclaimPivot.rotation.z = Math.sin(t * 7.5) * 0.16;
+        exclaimPivot.position.y = 0.02 + Math.abs(Math.sin(t * 5.5)) * 0.05;
+      } else {
+        cloudAnimScale = THREE.MathUtils.lerp(cloudAnimScale, 0, 0.28);
+        todoCloudGroup.scale.setScalar(cloudAnimScale);
+        if (cloudAnimScale < 0.02) {
+          todoCloudGroup.visible = false;
+        }
+      }
+
+      // --- 慶祝螢光棒顯示 ---
+      const showGlowsticks = currentMode === 'celebrate' && !isDragging;
+      if (showGlowsticks) {
+        leftGlowstick.visible = true;
+        rightGlowstick.visible = true;
+        glowstickAnimScale = THREE.MathUtils.lerp(glowstickAnimScale, 1.0, 0.24);
+        leftGlowstick.scale.setScalar(glowstickAnimScale);
+        rightGlowstick.scale.setScalar(glowstickAnimScale);
+      } else {
+        glowstickAnimScale = THREE.MathUtils.lerp(glowstickAnimScale, 0, 0.28);
+        leftGlowstick.scale.setScalar(glowstickAnimScale);
+        rightGlowstick.scale.setScalar(glowstickAnimScale);
+        if (glowstickAnimScale < 0.02) {
+          leftGlowstick.visible = false;
+          rightGlowstick.visible = false;
+        }
+      }
+
+      renderer.render(scene, camera);
+
+      if (typeof updateCatOverlays === 'function') {
+        updateCatOverlays();
+      }
+
+      // 在場景矩陣更新後，即時追蹤扇形揮舞中的棒尖／中上段螢幕座標並生成星光亮粉
+      if (showGlowsticks) {
+        starSpawnAccum += dt;
+        if (starSpawnAccum >= 0.032) {
+          starSpawnAccum = 0;
+          spawnStarParticle(leftGlowstick);
+          spawnStarParticle(rightGlowstick);
+        }
+      }
+
+      // 繪製獨立 2D Canvas 星光亮粉粒子層
+      pCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      if (starParticles.length > 0) {
+        pCtx.save();
+        pCtx.shadowColor = '#38bdf8';
+        pCtx.shadowBlur = 9;
+
+        for (let i = starParticles.length - 1; i >= 0; i--) {
+          const p = starParticles[i];
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            starParticles.splice(i, 1);
+            continue;
+          }
+
+          const progress = p.life / p.maxLife;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= 0.985;
+          p.vy -= 12 * dt; // 輕微向上浮升感
+          p.rotation += p.rotSpeed * dt;
+
+          // 閃爍透明度脈動 + 緩慢淡出
+          const fadeOut = 1 - Math.pow(progress, 1.6);
+          const twinkle = 0.62 + 0.38 * Math.sin(p.life * 16 + p.twinkleOffset);
+          pCtx.globalAlpha = Math.max(0, fadeOut * twinkle);
+          pCtx.fillStyle = p.color;
+
+          pCtx.save();
+          pCtx.translate(p.x, p.y);
+          pCtx.rotate(p.rotation);
+
+          if (p.isStar) {
+            drawFourPointStar(pCtx, p.size * (0.9 + 0.2 * twinkle));
+          } else {
+            pCtx.beginPath();
+            pCtx.arc(0, 0, p.size, 0, Math.PI * 2);
+            pCtx.fill();
+          }
+          pCtx.restore();
+        }
+        pCtx.restore();
+      }
+    }
+
+    // ==========================================
+    // 7. 視窗尺寸自適應
+    // ==========================================
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      resizeParticleCanvas();
+      clampPanelPosition();
+    });
+
+    // ==========================================
+    // 8. 控制面板 GUI、貓咪懸浮按鈕、To-Do 與 Timer
+    // ==========================================
+    const STORAGE_TODOS_KEY = 'aipet_todos_v1';
+    const STORAGE_PANEL_POS_KEY = 'aipet_panel_pos_v1';
+    const STORAGE_DISPLAY_KEY = 'aipet_display_v1';
+    const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    const catBottomBar = document.getElementById('cat-bottom-bar');
+    const catMenuBtn = document.getElementById('cat-menu-btn');
+    const timerPill = document.getElementById('timer-pill');
+    const guiPanel = document.getElementById('gui-panel');
+    const panelHeader = document.getElementById('panel-header');
+    const panelTitle = document.getElementById('panel-title');
+    const panelClose = document.getElementById('panel-close');
+    const todoViewSwitch = document.getElementById('todo-view-switch');
+
+    const navButtons = document.querySelectorAll('.nav-btn');
+    const tabPanes = {
+      todo: document.getElementById('tab-todo'),
+      timer: document.getElementById('tab-timer'),
+      test: document.getElementById('tab-test')
+    };
+
+    let panelOpen = false;
+    let activeTab = 'todo';
+    let activeTodoView = 'list';
+
+    // --- Display 縮放與透明度設定 ---
+    const sliderPetScale = document.getElementById('slider-pet-scale');
+    const sliderPanelScale = document.getElementById('slider-panel-scale');
+    const sliderBarScale = document.getElementById('slider-bar-scale');
+    const sliderBarOpacity = document.getElementById('slider-bar-opacity');
+
+    const valPetScale = document.getElementById('val-pet-scale');
+    const valPanelScale = document.getElementById('val-panel-scale');
+    const valBarScale = document.getElementById('val-bar-scale');
+    const valBarOpacity = document.getElementById('val-bar-opacity');
+
+    let displaySettings = {
+      petScale: 100,
+      panelScale: 100,
+      barScale: 100,
+      barOpacity: 100
+    };
+
+    try {
+      const savedDisp = JSON.parse(localStorage.getItem(STORAGE_DISPLAY_KEY));
+      if (savedDisp) {
+        displaySettings = { ...displaySettings, ...savedDisp };
+      }
+    } catch (_) {}
+
+    const PET_BASE_SCALE = window.electronPet ? 0.32 : 0.56;
+
+    function getDefaultCatPosition() {
+      if (!window.electronPet) {
+        return new THREE.Vector3(0, 0, 0);
+      }
+      const halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * camera.position.z;
+      const halfW = halfH * camera.aspect;
+      // 置於桌面右下角合適留白處，避免貼邊或裁切下方工具列與尾巴
+      return new THREE.Vector3(halfW - 0.72, -halfH + 0.74, 0);
+    }
+
+    function applyDisplaySettings() {
+      const petRatio = THREE.MathUtils.clamp(displaySettings.petScale, 50, 150) / 100;
+      const panelRatio = THREE.MathUtils.clamp(displaySettings.panelScale, 50, 150) / 100;
+      const barRatio = THREE.MathUtils.clamp(displaySettings.barScale, 50, 150) / 100;
+      const barAlpha = THREE.MathUtils.clamp(displaySettings.barOpacity, 40, 100) / 100;
+
+      catRoot.scale.setScalar(PET_BASE_SCALE * petRatio);
+      guiPanel.style.setProperty('--panel-scale', String(panelRatio));
+      catBottomBar.style.setProperty('--bottom-bar-scale', String(barRatio));
+      catBottomBar.style.setProperty('--bottom-bar-opacity', String(barAlpha));
+
+      sliderPetScale.value = String(displaySettings.petScale);
+      sliderPanelScale.value = String(displaySettings.panelScale);
+      sliderBarScale.value = String(displaySettings.barScale);
+      sliderBarOpacity.value = String(displaySettings.barOpacity);
+
+      valPetScale.textContent = `${displaySettings.petScale}%`;
+      valPanelScale.textContent = `${displaySettings.panelScale}%`;
+      valBarScale.textContent = `${displaySettings.barScale}%`;
+      valBarOpacity.textContent = `${displaySettings.barOpacity}%`;
+
+      clampPanelPosition();
+    }
+
+    function saveDisplaySettings() {
+      try {
+        localStorage.setItem(STORAGE_DISPLAY_KEY, JSON.stringify(displaySettings));
+      } catch (_) {}
+    }
+
+    [
+      [sliderPetScale, valPetScale, 'petScale'],
+      [sliderPanelScale, valPanelScale, 'panelScale'],
+      [sliderBarScale, valBarScale, 'barScale'],
+      [sliderBarOpacity, valBarOpacity, 'barOpacity']
+    ].forEach(([slider, valEl, key]) => {
+      const minVal = parseInt(slider.min, 10);
+      const maxVal = parseInt(slider.max, 10);
+      const downHistory = [];
+
+      slider.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        // 在原生 input 移動圓點前，先以舊數值計算黃色圓點實際螢幕 X 座標
+        const rect = slider.getBoundingClientRect();
+        const thumbW = 16;
+        const ratio = (displaySettings[key] - minVal) / (maxVal - minVal);
+        const thumbCenterX = rect.left + thumbW * 0.5 + ratio * (rect.width - thumbW);
+        const hitThumb = Math.abs(e.clientX - thumbCenterX) <= 12;
+
+        const now = performance.now();
+        downHistory.push({ time: now, hitThumb });
+        while (downHistory.length > 2) downHistory.shift();
+      });
+
+      slider.addEventListener('dblclick', () => {
+        const now = performance.now();
+        // 嚴格檢查雙擊的第一下必須真的落在黃色圓點上，避免雙擊空白軌道誤觸
+        if (downHistory.length >= 2) {
+          const first = downHistory[downHistory.length - 2];
+          const second = downHistory[downHistory.length - 1];
+          if ((now - first.time) < 600 && first.hitThumb && second.hitThumb) {
+            displaySettings[key] = 100;
+            applyDisplaySettings();
+            saveDisplaySettings();
+            recordUserInteraction(false);
+          }
+        }
+      });
+
+      slider.addEventListener('input', () => {
+        displaySettings[key] = parseInt(slider.value, 10);
+        applyDisplaySettings();
+        saveDisplaySettings();
+        recordUserInteraction(false);
+      });
+
+      // 點擊右側百分比文字就地切換為數字輸入框
+      valEl.addEventListener('click', () => {
+        if (valEl.dataset.editing === '1') return;
+        valEl.dataset.editing = '1';
+        const prevVal = displaySettings[key];
+
+        const wrap = document.createElement('span');
+        wrap.className = 'slider-val-edit';
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.inputMode = 'decimal';
+        input.className = 'slider-val-input';
+        input.value = String(prevVal);
+        const pct = document.createElement('span');
+        pct.textContent = '%';
+
+        wrap.appendChild(input);
+        wrap.appendChild(pct);
+        valEl.style.display = 'none';
+        valEl.parentNode.insertBefore(wrap, valEl.nextSibling);
+
+        input.focus();
+        input.select();
+
+        let finished = false;
+        function finish(commit) {
+          if (finished) return;
+          finished = true;
+          if (commit) {
+            const raw = input.value.trim();
+            const parsed = Number(raw);
+            if (raw !== '' && !Number.isNaN(parsed) && Number.isFinite(parsed)) {
+              const clamped = THREE.MathUtils.clamp(Math.round(parsed), minVal, maxVal);
+              displaySettings[key] = clamped;
+              saveDisplaySettings();
+              recordUserInteraction(false);
+            }
+          }
+          wrap.remove();
+          valEl.style.display = '';
+          delete valEl.dataset.editing;
+          applyDisplaySettings();
+        }
+
+        input.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            finish(true);
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            finish(false);
+          }
+        });
+        input.addEventListener('blur', () => finish(true));
+      });
+    });
+
+    // --- (A) 貓咪正下方懸浮工具列（防閃退感應區 + 250ms 緩衝延遲）---
+    const overlayProjVec = new THREE.Vector3();
+    const bottomProjVec = new THREE.Vector3();
+    const topProjVec = new THREE.Vector3();
+    let catScreenX = window.innerWidth * 0.5;
+    let catScreenY = window.innerHeight * 0.5;
+    let lastPointerX = -9999;
+    let lastPointerY = -9999;
+    let isHoveringBottomBar = false;
+    let barHideTimeout = null;
+    let barVisibleState = false;
+
+    catBottomBar.addEventListener('mouseenter', () => {
+      isHoveringBottomBar = true;
+      if (barHideTimeout) {
+        clearTimeout(barHideTimeout);
+        barHideTimeout = null;
+      }
+    });
+    catBottomBar.addEventListener('mouseleave', () => {
+      isHoveringBottomBar = false;
+    });
+
+    let latestCatBottomY = window.innerHeight * 0.6;
+    let latestBarTop = window.innerHeight * 0.62;
+
+    function isPointInRect(x, y, rect) {
+      return rect.width > 0 && rect.height > 0 &&
+        x >= rect.left && x <= rect.right &&
+        y >= rect.top && y <= rect.bottom;
+    }
+
+    const passRaycaster = new THREE.Raycaster();
+    const passPointer = new THREE.Vector2();
+    let lastIgnoreMouse = null;
+
+    function updateMousePassThrough(clientX, clientY) {
+      if (!window.electronPet) return;
+
+      let interactive = false;
+
+      if (isDragging || isRotatingCat || panelDragging) {
+        interactive = true;
+      } else if (panelOpen && isPointInRect(clientX, clientY, guiPanel.getBoundingClientRect())) {
+        interactive = true;
+      } else if (ctxMenu.classList.contains('open') && isPointInRect(clientX, clientY, ctxMenu.getBoundingClientRect())) {
+        interactive = true;
+      } else if (barVisibleState && isPointInRect(clientX, clientY, catBottomBar.getBoundingClientRect())) {
+        interactive = true;
+      } else {
+        // 檢查 3D 黑貓本體 Mesh（Raycaster）
+        const rect = renderer.domElement.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          passPointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+          passPointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+          passRaycaster.setFromCamera(passPointer, camera);
+          if (passRaycaster.intersectObject(bodyGroup, true).length > 0) {
+            interactive = true;
+          }
+        }
+
+        // 貓咪底緣到下方工具列之間的 hover 感應緩衝區
+        if (!interactive) {
+          const effectiveScale = PET_BASE_SCALE * (displaySettings.petScale / 100);
+          const halfBridgeW = Math.max(46, 175 * effectiveScale);
+          if (Math.abs(clientX - catScreenX) <= halfBridgeW &&
+              clientY >= latestCatBottomY - 8 &&
+              clientY <= latestBarTop + 10) {
+            interactive = true;
+          }
+        }
+      }
+
+      const shouldIgnore = !interactive;
+      if (shouldIgnore !== lastIgnoreMouse) {
+        lastIgnoreMouse = shouldIgnore;
+        window.electronPet.setIgnoreMouseEvents(shouldIgnore, true);
+      }
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+      updateMousePassThrough(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      lastPointerX = e.clientX;
+      lastPointerY = e.clientY;
+      updateMousePassThrough(e.clientX, e.clientY);
+    });
+
+    function updateCatOverlays() {
+      const petRatio = displaySettings.petScale / 100;
+      const effectiveScale = PET_BASE_SCALE * petRatio;
+      const barRatio = displaySettings.barScale / 100;
+
+      overlayProjVec.copy(catRoot.position);
+      overlayProjVec.project(camera);
+      catScreenX = (overlayProjVec.x * 0.5 + 0.5) * window.innerWidth;
+      catScreenY = (-overlayProjVec.y * 0.5 + 0.5) * window.innerHeight;
+
+      // 投影黑貓實際頂緣與底緣（隨 baseScale * Pet 縮放自動調整距離）
+      topProjVec.set(catRoot.position.x, catRoot.position.y + 1.18 * effectiveScale, catRoot.position.z);
+      topProjVec.project(camera);
+      const catTopY = (-topProjVec.y * 0.5 + 0.5) * window.innerHeight;
+
+      bottomProjVec.set(catRoot.position.x, catRoot.position.y - 0.78 * effectiveScale, catRoot.position.z);
+      bottomProjVec.project(camera);
+      const catBottomY = (-bottomProjVec.y * 0.5 + 0.5) * window.innerHeight;
+
+      const barTop = THREE.MathUtils.clamp(catBottomY + 8, 24, window.innerHeight - 50 * barRatio);
+      const barLeft = THREE.MathUtils.clamp(catScreenX, 60, window.innerWidth - 60);
+      latestCatBottomY = catBottomY;
+      latestBarTop = barTop;
+
+      catBottomBar.style.left = `${barLeft}px`;
+      catBottomBar.style.top = `${barTop}px`;
+
+      // 時間膠囊顯示條件：倒數進行中且面板關閉
+      timerPill.classList.toggle('visible', timerRunning && !panelOpen);
+
+      // 感應區精準貼合縮小後的黑貓本體、底緣空隙與下方工具列
+      const halfWidth = Math.max(54, 290 * effectiveScale + 18);
+      const barBottomY = barTop + 44 * barRatio + 10;
+      const inHoverZone = !isDragging && !isRotatingCat && (
+        isHoveringBottomBar ||
+        (Math.abs(lastPointerX - catScreenX) <= halfWidth &&
+         lastPointerY >= catTopY - 14 &&
+         lastPointerY <= barBottomY)
+      );
+
+      if (inHoverZone) {
+        if (barHideTimeout) {
+          clearTimeout(barHideTimeout);
+          barHideTimeout = null;
+        }
+        if (!barVisibleState) {
+          barVisibleState = true;
+          catBottomBar.classList.add('visible');
+        }
+      } else if (barVisibleState && !barHideTimeout) {
+        barHideTimeout = setTimeout(() => {
+          barHideTimeout = null;
+          barVisibleState = false;
+          catBottomBar.classList.remove('visible');
+          updateMousePassThrough(lastPointerX, lastPointerY);
+        }, 250);
+      }
+    }
+
+    function setPanelOpen(open) {
+      panelOpen = open;
+      guiPanel.classList.toggle('open', panelOpen);
+      if (!panelOpen) {
+        closeSchedulePopover();
+        closeContextMenu();
+      }
+      recordUserInteraction(false);
+    }
+
+    catMenuBtn.addEventListener('click', () => {
+      setPanelOpen(!panelOpen);
+    });
+
+    panelClose.addEventListener('click', () => {
+      setPanelOpen(false);
+    });
+
+    timerPill.addEventListener('click', () => {
+      switchTab('timer');
+      setPanelOpen(true);
+    });
+
+    // --- (B) 面板拖曳移動與位置記憶 ---
+    function clampPanelPosition() {
+      const rect = guiPanel.getBoundingClientRect();
+      const w = rect.width || 396;
+      const h = rect.height || 468;
+      let left = parseFloat(guiPanel.style.left);
+      let top = parseFloat(guiPanel.style.top);
+      if (Number.isNaN(left)) left = 40;
+      if (Number.isNaN(top)) top = 40;
+      left = THREE.MathUtils.clamp(left, 8, Math.max(8, window.innerWidth - w - 8));
+      top = THREE.MathUtils.clamp(top, 8, Math.max(8, window.innerHeight - h - 8));
+      guiPanel.style.left = `${left}px`;
+      guiPanel.style.top = `${top}px`;
+    }
+
+    try {
+      const savedPos = JSON.parse(localStorage.getItem(STORAGE_PANEL_POS_KEY));
+      if (savedPos && typeof savedPos.left === 'number' && typeof savedPos.top === 'number') {
+        guiPanel.style.left = `${savedPos.left}px`;
+        guiPanel.style.top = `${savedPos.top}px`;
+      }
+    } catch (_) {}
+    clampPanelPosition();
+
+    let panelDragging = false;
+    let panelDragOffsetX = 0;
+    let panelDragOffsetY = 0;
+
+    panelHeader.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button')) return;
+      panelDragging = true;
+      const rect = guiPanel.getBoundingClientRect();
+      panelDragOffsetX = e.clientX - rect.left;
+      panelDragOffsetY = e.clientY - rect.top;
+      panelHeader.setPointerCapture(e.pointerId);
+      recordUserInteraction(false);
+    });
+
+    panelHeader.addEventListener('pointermove', (e) => {
+      if (!panelDragging) return;
+      guiPanel.style.left = `${e.clientX - panelDragOffsetX}px`;
+      guiPanel.style.top = `${e.clientY - panelDragOffsetY}px`;
+      clampPanelPosition();
+    });
+
+    function endPanelDrag(e) {
+      if (!panelDragging) return;
+      panelDragging = false;
+      if (e && panelHeader.hasPointerCapture(e.pointerId)) {
+        panelHeader.releasePointerCapture(e.pointerId);
+      }
+      try {
+        localStorage.setItem(STORAGE_PANEL_POS_KEY, JSON.stringify({
+          left: parseFloat(guiPanel.style.left),
+          top: parseFloat(guiPanel.style.top)
+        }));
+      } catch (_) {}
+    }
+
+    panelHeader.addEventListener('pointerup', endPanelDrag);
+    panelHeader.addEventListener('pointercancel', endPanelDrag);
+
+    // --- (C) 分頁切換 ---
+    const TAB_TITLES = { todo: 'To-Do', timer: 'Timer', test: 'Settings' };
+
+    function switchTab(tab) {
+      activeTab = tab;
+      panelTitle.textContent = TAB_TITLES[tab] || 'To-Do';
+      todoViewSwitch.style.display = tab === 'todo' ? 'flex' : 'none';
+      navButtons.forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+      Object.entries(tabPanes).forEach(([k, el]) => el.classList.toggle('active', k === tab));
+      if (tab !== 'todo') closeSchedulePopover();
+      recordUserInteraction(false);
+    }
+
+    navButtons.forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // --- (D) To-Do 資料與共用邏輯 ---
+    function getTodayStr() {
+      const d = new Date();
+      return formatDateYMD(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+
+    function formatDateYMD(year, monthIndex, day) {
+      const m = String(monthIndex + 1).padStart(2, '0');
+      const d = String(day).padStart(2, '0');
+      return `${year}-${m}-${d}`;
+    }
+
+    function parseYMD(ymd) {
+      const [y, m, d] = ymd.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatDisplayDate(ymd, time) {
+      if (!ymd) return '';
+      const dt = parseYMD(ymd);
+      const label = `${MONTH_NAMES[dt.getMonth()]} ${dt.getDate()}`;
+      return time ? `${label}, ${time}` : label;
+    }
+
+    function isTodoOverdue(todo) {
+      if (todo.completed || !todo.date) return false;
+      const now = new Date();
+      if (todo.time) {
+        const target = new Date(`${todo.date}T${todo.time}:00`);
+        return target <= now;
+      }
+      return todo.date < getTodayStr();
+    }
+
+    let todos = [];
+    try {
+      const raw = JSON.parse(localStorage.getItem(STORAGE_TODOS_KEY));
+      if (Array.isArray(raw)) todos = raw;
+    } catch (_) {}
+
+    function saveTodos() {
+      try {
+        localStorage.setItem(STORAGE_TODOS_KEY, JSON.stringify(todos));
+      } catch (_) {}
+    }
+
+    // --- 視圖切換 (List / Calendar) ---
+    const viewListBtn = document.getElementById('view-list-btn');
+    const viewCalBtn = document.getElementById('view-cal-btn');
+    const todoListView = document.getElementById('todo-list-view');
+    const todoCalView = document.getElementById('todo-cal-view');
+
+    function switchTodoView(view) {
+      activeTodoView = view;
+      viewListBtn.classList.toggle('active', view === 'list');
+      viewCalBtn.classList.toggle('active', view === 'calendar');
+      todoListView.style.display = view === 'list' ? 'flex' : 'none';
+      todoCalView.style.display = view === 'calendar' ? 'flex' : 'none';
+      closeSchedulePopover();
+      renderTodos();
+      recordUserInteraction(false);
+    }
+
+    viewListBtn.addEventListener('click', () => switchTodoView('list'));
+    viewCalBtn.addEventListener('click', () => switchTodoView('calendar'));
+
+    // --- 24 小時制輸入輔助 (鍵盤 + 滾輪 + 上下鍵) ---
+    function bindTimeBox(inputEl, maxVal) {
+      inputEl.addEventListener('input', () => {
+        inputEl.value = inputEl.value.replace(/\D/g, '').slice(0, 2);
+        recordUserInteraction(false);
+      });
+      inputEl.addEventListener('blur', () => {
+        if (inputEl.value === '') return;
+        let num = parseInt(inputEl.value, 10);
+        if (Number.isNaN(num)) num = 0;
+        num = THREE.MathUtils.clamp(num, 0, maxVal);
+        inputEl.value = String(num).padStart(2, '0');
+      });
+      inputEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        let num = inputEl.value === '' ? 0 : parseInt(inputEl.value, 10);
+        if (Number.isNaN(num)) num = 0;
+        num = (num + (e.deltaY < 0 ? 1 : -1) + (maxVal + 1)) % (maxVal + 1);
+        inputEl.value = String(num).padStart(2, '0');
+        recordUserInteraction(false);
+      }, { passive: false });
+      inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault();
+          let num = inputEl.value === '' ? 0 : parseInt(inputEl.value, 10);
+          if (Number.isNaN(num)) num = 0;
+          num = (num + (e.key === 'ArrowUp' ? 1 : -1) + (maxVal + 1)) % (maxVal + 1);
+          inputEl.value = String(num).padStart(2, '0');
+          recordUserInteraction(false);
+        }
+      });
+    }
+
+    function readTimeBoxes(hrEl, minEl) {
+      const hRaw = hrEl.value.trim();
+      const mRaw = minEl.value.trim();
+      if (hRaw === '' && mRaw === '') return null;
+      const h = THREE.MathUtils.clamp(parseInt(hRaw || '0', 10) || 0, 0, 23);
+      const m = THREE.MathUtils.clamp(parseInt(mRaw || '0', 10) || 0, 0, 59);
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    // --- 渲染單筆 To-Do ---
+    function createTodoElement(todo) {
+      const item = document.createElement('div');
+      item.className = `todo-item${todo.completed ? ' completed' : ''}`;
+      item.dataset.id = todo.id;
+
+      const check = document.createElement('input');
+      check.type = 'checkbox';
+      check.className = 'todo-check';
+      check.checked = todo.completed;
+      check.addEventListener('change', () => {
+        todo.completed = check.checked;
+        saveTodos();
+        renderTodos();
+        if (todo.completed) {
+          resetInactivityTimer();
+          setMode('celebrate');
+        } else {
+          recordUserInteraction(false);
+        }
+      });
+
+      const content = document.createElement('div');
+      content.className = 'todo-content';
+
+      const textEl = document.createElement('div');
+      textEl.className = 'todo-text';
+      textEl.textContent = todo.text;
+      content.appendChild(textEl);
+
+      if (todo.date) {
+        const meta = document.createElement('span');
+        const overdue = isTodoOverdue(todo);
+        meta.className = `todo-meta${overdue ? ' overdue' : ''}`;
+        meta.textContent = formatDisplayDate(todo.date, todo.time);
+        content.appendChild(meta);
+      }
+
+      item.appendChild(check);
+      item.appendChild(content);
+
+      item.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        openContextMenu(e.clientX, e.clientY, todo.id);
+        recordUserInteraction(false);
+      });
+
+      return item;
+    }
+
+    // --- List 視圖狀態 & 渲染 ---
+    const listTaskInput = document.getElementById('list-task-input');
+    const listScheduleBtn = document.getElementById('list-schedule-btn');
+    const listAddBtn = document.getElementById('list-add-btn');
+    const listTodoScroll = document.getElementById('list-todo-scroll');
+
+    let draftListDate = null;
+    let draftListTime = null;
+
+    // --- Calendar 視圖狀態 & 渲染 ---
+    const nowInit = new Date();
+    let calViewYear = nowInit.getFullYear();
+    let calViewMonth = nowInit.getMonth();
+    let calSelectedDate = getTodayStr();
+    let draftCalTime = null;
+
+    const calPrevBtn = document.getElementById('cal-prev-btn');
+    const calNextBtn = document.getElementById('cal-next-btn');
+    const calMonthLabel = document.getElementById('cal-month-label');
+    const calGrid = document.getElementById('cal-grid');
+    const calSelectedLabel = document.getElementById('cal-selected-label');
+    const calTaskInput = document.getElementById('cal-task-input');
+    const calScheduleBtn = document.getElementById('cal-schedule-btn');
+    const calAddBtn = document.getElementById('cal-add-btn');
+    const calTodoScroll = document.getElementById('cal-todo-scroll');
+
+    function renderMiniCalendar(gridEl, labelEl, year, month, selectedYmd, onSelectDay, withDots) {
+      labelEl.textContent = `${MONTH_NAMES[month]} ${year}`;
+      gridEl.innerHTML = '';
+
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const todayStr = getTodayStr();
+
+      for (let i = 0; i < firstDay; i++) {
+        const blank = document.createElement('button');
+        blank.type = 'button';
+        blank.className = 'cal-day empty';
+        blank.disabled = true;
+        gridEl.appendChild(blank);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const ymd = formatDateYMD(year, month, day);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'cal-day';
+        if (ymd === todayStr) btn.classList.add('today');
+        if (ymd === selectedYmd) btn.classList.add('selected');
+        btn.textContent = String(day);
+
+        if (withDots) {
+          const dayTodos = todos.filter((t) => t.date === ymd);
+          if (dayTodos.length > 0) {
+            const dot = document.createElement('span');
+            const hasOverdue = dayTodos.some((t) => isTodoOverdue(t));
+            const hasPending = dayTodos.some((t) => !t.completed);
+            dot.className = `cal-dot ${hasOverdue ? 'overdue' : (hasPending ? 'pending' : 'done')}`;
+            btn.appendChild(dot);
+          }
+        }
+
+        btn.addEventListener('click', () => {
+          onSelectDay(ymd);
+          recordUserInteraction(false);
+        });
+        gridEl.appendChild(btn);
+      }
+    }
+
+    function renderTodos() {
+      // List View
+      listTodoScroll.innerHTML = '';
+      const sortedAll = [...todos].sort((a, b) => Number(a.completed) - Number(b.completed));
+      if (sortedAll.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'todo-empty';
+        empty.textContent = 'No tasks yet. Add one above!';
+        listTodoScroll.appendChild(empty);
+      } else {
+        sortedAll.forEach((t) => listTodoScroll.appendChild(createTodoElement(t)));
+        if (sortedAll.some((t) => t.completed)) {
+          const clearBtn = document.createElement('button');
+          clearBtn.type = 'button';
+          clearBtn.className = 'clear-completed-btn';
+          clearBtn.textContent = 'Clear Completed';
+          clearBtn.addEventListener('click', () => {
+            todos = todos.filter((t) => !t.completed);
+            saveTodos();
+            renderTodos();
+            recordUserInteraction(false);
+          });
+          listTodoScroll.appendChild(clearBtn);
+        }
+      }
+
+      listScheduleBtn.classList.toggle('has-schedule', Boolean(draftListDate || draftListTime));
+
+      // Calendar View
+      renderMiniCalendar(calGrid, calMonthLabel, calViewYear, calViewMonth, calSelectedDate, (ymd) => {
+        calSelectedDate = ymd;
+        renderTodos();
+      }, true);
+
+      calSelectedLabel.textContent = formatDisplayDate(calSelectedDate, null);
+      calScheduleBtn.classList.toggle('has-schedule', Boolean(draftCalTime));
+
+      calTodoScroll.innerHTML = '';
+      const dayItems = todos
+        .filter((t) => t.date === calSelectedDate)
+        .sort((a, b) => Number(a.completed) - Number(b.completed));
+
+      if (dayItems.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'todo-empty';
+        empty.textContent = 'No tasks for this day.';
+        calTodoScroll.appendChild(empty);
+      } else {
+        dayItems.forEach((t) => calTodoScroll.appendChild(createTodoElement(t)));
+      }
+    }
+
+    function addTodo(text, date, time) {
+      const clean = text.trim();
+      if (!clean) return false;
+      const todayStr = getTodayStr();
+      todos.push({
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        text: clean,
+        date: date || null,
+        time: time || null,
+        completed: false,
+        reminded: false,
+        // 當天手動新建立的「今日僅設日期」事項，建立當下不立刻觸發提醒
+        remindedDate: (!time && date === todayStr) ? todayStr : null
+      });
+      saveTodos();
+      renderTodos();
+      return true;
+    }
+
+    listAddBtn.addEventListener('click', () => {
+      if (addTodo(listTaskInput.value, draftListDate, draftListTime)) {
+        listTaskInput.value = '';
+        draftListDate = null;
+        draftListTime = null;
+        renderTodos();
+      }
+      recordUserInteraction(false);
+    });
+
+    listTaskInput.addEventListener('keydown', (e) => {
+      recordUserInteraction(false);
+      if (e.key === 'Enter') listAddBtn.click();
+    });
+
+    calAddBtn.addEventListener('click', () => {
+      if (addTodo(calTaskInput.value, calSelectedDate, draftCalTime)) {
+        calTaskInput.value = '';
+        draftCalTime = null;
+        renderTodos();
+      }
+      recordUserInteraction(false);
+    });
+
+    calTaskInput.addEventListener('keydown', (e) => {
+      recordUserInteraction(false);
+      if (e.key === 'Enter') calAddBtn.click();
+    });
+
+    calPrevBtn.addEventListener('click', () => {
+      calViewMonth--;
+      if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; }
+      renderTodos();
+      recordUserInteraction(false);
+    });
+
+    calNextBtn.addEventListener('click', () => {
+      calViewMonth++;
+      if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; }
+      renderTodos();
+      recordUserInteraction(false);
+    });
+
+    // --- 浮層日期與時間選擇器 ---
+    const schedulePopover = document.getElementById('schedule-popover');
+    const popCalSection = document.getElementById('pop-cal-section');
+    const popTimeRow = document.getElementById('pop-time-row');
+    const popPrevBtn = document.getElementById('pop-prev-btn');
+    const popNextBtn = document.getElementById('pop-next-btn');
+    const popMonthLabel = document.getElementById('pop-month-label');
+    const popCalGrid = document.getElementById('pop-cal-grid');
+    const popHour = document.getElementById('pop-hour');
+    const popMin = document.getElementById('pop-min');
+    const popClearBtn = document.getElementById('pop-clear-btn');
+    const popDoneBtn = document.getElementById('pop-done-btn');
+
+    bindTimeBox(popHour, 23);
+    bindTimeBox(popMin, 59);
+
+    let popYear = nowInit.getFullYear();
+    let popMonth = nowInit.getMonth();
+    let popSelectedDate = getTodayStr();
+    let popMode = 'list'; // 'list' | 'calendar'
+
+    function renderPopCalendar() {
+      renderMiniCalendar(popCalGrid, popMonthLabel, popYear, popMonth, popSelectedDate, (ymd) => {
+        popSelectedDate = ymd;
+        renderPopCalendar();
+      }, false);
+    }
+
+    function openSchedulePopover(mode) {
+      popMode = mode;
+      if (mode === 'list') {
+        popCalSection.style.display = 'block';
+        popTimeRow.classList.remove('no-border');
+        schedulePopover.style.top = '52px';
+        popSelectedDate = draftListDate || getTodayStr();
+        const dt = parseYMD(popSelectedDate);
+        popYear = dt.getFullYear();
+        popMonth = dt.getMonth();
+        renderPopCalendar();
+        if (draftListTime) {
+          const [h, m] = draftListTime.split(':');
+          popHour.value = h;
+          popMin.value = m;
+        } else {
+          popHour.value = '';
+          popMin.value = '';
+        }
+      } else {
+        popCalSection.style.display = 'none';
+        popTimeRow.classList.add('no-border');
+        schedulePopover.style.top = '286px';
+        if (draftCalTime) {
+          const [h, m] = draftCalTime.split(':');
+          popHour.value = h;
+          popMin.value = m;
+        } else {
+          popHour.value = '';
+          popMin.value = '';
+        }
+      }
+      schedulePopover.classList.add('open');
+    }
+
+    function closeSchedulePopover() {
+      schedulePopover.classList.remove('open');
+    }
+
+    listScheduleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (schedulePopover.classList.contains('open') && popMode === 'list') {
+        closeSchedulePopover();
+      } else {
+        openSchedulePopover('list');
+      }
+      recordUserInteraction(false);
+    });
+
+    calScheduleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (schedulePopover.classList.contains('open') && popMode === 'calendar') {
+        closeSchedulePopover();
+      } else {
+        openSchedulePopover('calendar');
+      }
+      recordUserInteraction(false);
+    });
+
+    popPrevBtn.addEventListener('click', () => {
+      popMonth--;
+      if (popMonth < 0) { popMonth = 11; popYear--; }
+      renderPopCalendar();
+      recordUserInteraction(false);
+    });
+
+    popNextBtn.addEventListener('click', () => {
+      popMonth++;
+      if (popMonth > 11) { popMonth = 0; popYear++; }
+      renderPopCalendar();
+      recordUserInteraction(false);
+    });
+
+    popClearBtn.addEventListener('click', () => {
+      popHour.value = '';
+      popMin.value = '';
+      if (popMode === 'list') {
+        draftListDate = null;
+        draftListTime = null;
+      } else {
+        draftCalTime = null;
+      }
+      closeSchedulePopover();
+      renderTodos();
+      recordUserInteraction(false);
+    });
+
+    popDoneBtn.addEventListener('click', () => {
+      const chosenTime = readTimeBoxes(popHour, popMin);
+      if (popMode === 'list') {
+        const chosenDate = popSelectedDate || getTodayStr();
+        if (listTaskInput.value.trim()) {
+          addTodo(listTaskInput.value, chosenDate, chosenTime);
+          listTaskInput.value = '';
+          draftListDate = null;
+          draftListTime = null;
+        } else {
+          draftListDate = chosenDate;
+          draftListTime = chosenTime;
+          renderTodos();
+        }
+      } else {
+        if (calTaskInput.value.trim()) {
+          addTodo(calTaskInput.value, calSelectedDate, chosenTime);
+          calTaskInput.value = '';
+          draftCalTime = null;
+        } else {
+          draftCalTime = chosenTime;
+          renderTodos();
+        }
+      }
+      closeSchedulePopover();
+      recordUserInteraction(false);
+    });
+
+    // 點擊選擇器外部自動收合
+    document.addEventListener('pointerdown', (e) => {
+      if (schedulePopover.classList.contains('open')) {
+        if (!schedulePopover.contains(e.target) &&
+            !listScheduleBtn.contains(e.target) &&
+            !calScheduleBtn.contains(e.target)) {
+          closeSchedulePopover();
+        }
+      }
+      if (ctxMenu.classList.contains('open') && !ctxMenu.contains(e.target)) {
+        closeContextMenu();
+      }
+    });
+
+    // --- 右鍵選單 & 編輯彈窗 ---
+    const ctxMenu = document.getElementById('todo-context-menu');
+    const ctxEditBtn = document.getElementById('ctx-edit');
+    const ctxDeleteBtn = document.getElementById('ctx-delete');
+    const editModal = document.getElementById('todo-edit-modal');
+    const editTaskText = document.getElementById('edit-task-text');
+    const editTaskDate = document.getElementById('edit-task-date');
+    const editTaskHour = document.getElementById('edit-task-hour');
+    const editTaskMin = document.getElementById('edit-task-min');
+    const editCancelBtn = document.getElementById('edit-cancel-btn');
+    const editSaveBtn = document.getElementById('edit-save-btn');
+
+    bindTimeBox(editTaskHour, 23);
+    bindTimeBox(editTaskMin, 59);
+
+    let activeContextTodoId = null;
+    let editingTodoId = null;
+
+    function openContextMenu(x, y, todoId) {
+      activeContextTodoId = todoId;
+      ctxMenu.classList.add('open');
+      const left = THREE.MathUtils.clamp(x, 8, window.innerWidth - 122);
+      const top = THREE.MathUtils.clamp(y, 8, window.innerHeight - 80);
+      ctxMenu.style.left = `${left}px`;
+      ctxMenu.style.top = `${top}px`;
+    }
+
+    function closeContextMenu() {
+      ctxMenu.classList.remove('open');
+      activeContextTodoId = null;
+    }
+
+    ctxDeleteBtn.addEventListener('click', () => {
+      if (activeContextTodoId) {
+        todos = todos.filter((t) => t.id !== activeContextTodoId);
+        saveTodos();
+        renderTodos();
+      }
+      closeContextMenu();
+      recordUserInteraction(false);
+    });
+
+    ctxEditBtn.addEventListener('click', () => {
+      const target = todos.find((t) => t.id === activeContextTodoId);
+      closeContextMenu();
+      if (!target) return;
+      editingTodoId = target.id;
+      editTaskText.value = target.text;
+      editTaskDate.value = target.date || '';
+      if (target.time) {
+        const [h, m] = target.time.split(':');
+        editTaskHour.value = h;
+        editTaskMin.value = m;
+      } else {
+        editTaskHour.value = '';
+        editTaskMin.value = '';
+      }
+      editModal.classList.add('open');
+      recordUserInteraction(false);
+    });
+
+    editCancelBtn.addEventListener('click', () => {
+      editModal.classList.remove('open');
+      editingTodoId = null;
+      recordUserInteraction(false);
+    });
+
+    editSaveBtn.addEventListener('click', () => {
+      const target = todos.find((t) => t.id === editingTodoId);
+      if (target) {
+        const newText = editTaskText.value.trim();
+        if (newText) target.text = newText;
+        const newDate = editTaskDate.value || null;
+        const newTime = newDate ? readTimeBoxes(editTaskHour, editTaskMin) : null;
+        target.date = newDate;
+        target.time = newTime;
+
+        // 若改為未來的提醒時間，重新啟用該筆提醒
+        const now = new Date();
+        if (newDate && newTime) {
+          if (new Date(`${newDate}T${newTime}:00`) > now) {
+            target.reminded = false;
+          }
+        } else if (newDate && !newTime) {
+          if (newDate > getTodayStr()) {
+            target.remindedDate = null;
+          }
+        }
+        saveTodos();
+        renderTodos();
+      }
+      editModal.classList.remove('open');
+      editingTodoId = null;
+      recordUserInteraction(false);
+    });
+
+    // --- 背景代辦提醒檢查（觸發 todo_reminder 白雲＋琥珀驚嘆號）---
+    function checkDueReminders() {
+      if (isDragging || currentMode === 'todo_reminder') return;
+      const now = new Date();
+      const todayStr = getTodayStr();
+      let triggered = false;
+
+      for (const todo of todos) {
+        if (todo.completed || !todo.date) continue;
+
+        if (todo.time) {
+          if (!todo.reminded && new Date(`${todo.date}T${todo.time}:00`) <= now) {
+            todo.reminded = true;
+            triggered = true;
+            break;
+          }
+        } else {
+          if (todo.date === todayStr && todo.remindedDate !== todayStr) {
+            todo.remindedDate = todayStr;
+            triggered = true;
+            break;
+          }
+        }
+      }
+
+      if (triggered) {
+        saveTodos();
+        renderTodos();
+        setMode('todo_reminder');
+      }
+    }
+
+    renderTodos();
+    setTimeout(checkDueReminders, 450);
+    setInterval(checkDueReminders, 5000);
+
+    // --- (E) Timer 倒數計時器 ---
+    const timerHr = document.getElementById('timer-hr');
+    const timerMin = document.getElementById('timer-min');
+    const timerSec = document.getElementById('timer-sec');
+    const timerStartBtn = document.getElementById('timer-start-btn');
+    const timerResetBtn = document.getElementById('timer-reset-btn');
+
+    bindTimeBox(timerHr, 99);
+    bindTimeBox(timerMin, 59);
+    bindTimeBox(timerSec, 59);
+
+    let timerRunning = false;
+    let timerRemainingMs = 25 * 60 * 1000;
+    let timerLastTick = 0;
+    let timerInterval = null;
+
+    function formatTimerPill(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      if (h > 0) {
+        return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function syncTimerDisplay(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      timerHr.value = String(h).padStart(2, '0');
+      timerMin.value = String(m).padStart(2, '0');
+      timerSec.value = String(s).padStart(2, '0');
+      timerPill.textContent = formatTimerPill(ms);
+    }
+
+    function readTimerInputsMs() {
+      const h = THREE.MathUtils.clamp(parseInt(timerHr.value || '0', 10) || 0, 0, 99);
+      const m = THREE.MathUtils.clamp(parseInt(timerMin.value || '0', 10) || 0, 0, 59);
+      const s = THREE.MathUtils.clamp(parseInt(timerSec.value || '0', 10) || 0, 0, 59);
+      return (h * 3600 + m * 60 + s) * 1000;
+    }
+
+    function setTimerInputsDisabled(disabled) {
+      timerHr.disabled = disabled;
+      timerMin.disabled = disabled;
+      timerSec.disabled = disabled;
+    }
+
+    function stopTimerInterval() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      timerRunning = false;
+      timerStartBtn.textContent = 'Start';
+      timerStartBtn.classList.add('primary');
+      timerStartBtn.classList.remove('running');
+      setTimerInputsDisabled(false);
+    }
+
+    timerStartBtn.addEventListener('click', () => {
+      recordUserInteraction(false);
+      if (timerRunning) {
+        // Pause
+        stopTimerInterval();
+        return;
+      }
+
+      timerRemainingMs = readTimerInputsMs();
+      if (timerRemainingMs <= 0) return;
+
+      timerRunning = true;
+      timerLastTick = performance.now();
+      timerStartBtn.textContent = 'Pause';
+      timerStartBtn.classList.remove('primary');
+      timerStartBtn.classList.add('running');
+      setTimerInputsDisabled(true);
+      syncTimerDisplay(timerRemainingMs);
+
+      timerInterval = setInterval(() => {
+        const now = performance.now();
+        const delta = now - timerLastTick;
+        timerLastTick = now;
+        timerRemainingMs = Math.max(0, timerRemainingMs - delta);
+        syncTimerDisplay(timerRemainingMs);
+
+        if (timerRemainingMs <= 0) {
+          stopTimerInterval();
+          // 無音效，歸零自動觸發 1 分鐘 alarm 動畫
+          setMode('alarm');
+        }
+      }, 200);
+    });
+
+    timerResetBtn.addEventListener('click', () => {
+      recordUserInteraction(false);
+      stopTimerInterval();
+      timerRemainingMs = 25 * 60 * 1000;
+      syncTimerDisplay(timerRemainingMs);
+    });
+
+    const settingsWindowDivider = document.getElementById('settings-window-divider');
+    const settingsWindowSection = document.getElementById('settings-window-section');
+    const toggleAlwaysOnTop = document.getElementById('toggle-always-on-top');
+    const btnQuitApp = document.getElementById('btn-quit-app');
+
+    if (window.electronPet) {
+      window.electronPet.getAlwaysOnTop().then((flag) => {
+        toggleAlwaysOnTop.checked = Boolean(flag);
+      }).catch(() => {});
+
+      toggleAlwaysOnTop.addEventListener('change', () => {
+        window.electronPet.setAlwaysOnTop(toggleAlwaysOnTop.checked);
+        recordUserInteraction(false);
+      });
+
+      window.electronPet.onAlwaysOnTopChanged((flag) => {
+        toggleAlwaysOnTop.checked = Boolean(flag);
+      });
+
+      btnQuitApp.addEventListener('click', () => {
+        window.electronPet.quitApp();
+      });
+
+      window.electronPet.onTogglePanel(() => {
+        setPanelOpen(!panelOpen);
+        updateMousePassThrough(lastPointerX, lastPointerY);
+      });
+
+      window.electronPet.onResetPosition(() => {
+        const defPos = getDefaultCatPosition();
+        targetPos.copy(defPos);
+        catRoot.position.copy(defPos);
+        userYaw = 0;
+        userPitch = 0;
+        applyUserRotation();
+        saveUserRotation();
+        guiPanel.style.left = '40px';
+        guiPanel.style.top = '40px';
+        clampPanelPosition();
+        try {
+          localStorage.setItem(STORAGE_PANEL_POS_KEY, JSON.stringify({ left: 40, top: 40 }));
+        } catch (_) {}
+        recordUserInteraction(false);
+        updateMousePassThrough(lastPointerX, lastPointerY);
+      });
+    } else {
+      // 非 Electron 環境（一般瀏覽器 / GitHub Pages）：自動套用深色預覽背景並隱藏 Window 區塊
+      document.body.classList.add('browser-preview');
+      settingsWindowDivider.style.display = 'none';
+      settingsWindowSection.style.display = 'none';
+    }
+
+    const initCatPos = getDefaultCatPosition();
+    targetPos.copy(initCatPos);
+    catRoot.position.copy(initCatPos);
+
+    syncTimerDisplay(timerRemainingMs);
+    applyDisplaySettings();
+    animate();
+  </script>
+</body>
+</html>
