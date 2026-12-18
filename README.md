@@ -22,8 +22,9 @@
 
 ## 🚀 使用、下載與啟動方式
 
-### 1. 線上網頁預覽（GitHub Pages，免下載）
-專案已開啟 GitHub Pages，可直接透過瀏覽器開啟網頁連結，無須下載 `.exe` 即可於深色預覽背景下體驗 3D 黑貓互動、所有動畫狀態、`To-Do`、`Timer` 與 `Settings` 功能（瀏覽器模式會自動隱藏桌面視窗專用設定）。
+### 1. 線上網頁預覽（GitHub Pages，免下載／精簡體驗版）
+若專案已開啟 GitHub Pages，可直接透過瀏覽器開啟網頁連結，於深色預覽背景下體驗 3D 黑貓互動、所有動畫狀態、`To-Do`、`Timer` 與 `Settings` 的顯示／測試功能。  
+> **注意（網頁版與桌面版功能差異）**：受限於一般瀏覽器權限，網頁版**不包含**桌面視窗專屬功能（`Settings` 內的 **`Always on Top`** 開關與 **`Quit`** 按鈕、桌面背景透明滑鼠穿透、以及 Windows 系統匣選單）；若要使用完整桌寵功能，請下載桌面版 `BlackCatPet.exe` 或透過 Electron 啟動。
 
 ### 2. 直接下載 Windows 免安裝執行檔（桌面版）
 1. 點擊本專案 GitHub 頁面右側的 **`Releases`**。
@@ -89,7 +90,7 @@ npm run build:win
   - **`Bottom Bar Opacity`**（`40%～100%`）：調整下方工具列顯示時的透明度。
   - **進階操作**：雙擊滑桿上的**黃色圓點**可重設回 `100%`；點擊右側**百分比文字**可直接輸入數字調整。
 - **`Animation Test`**：顯示目前狀態（`State: ...`），並提供 `Idle`、`Wave`、`Alarm`、`Sleep`、`To-Do Alert`、`Celebrate` 測試按鈕。
-- **`Window`**（僅 Electron 桌面版顯示）：提供 **`Always on Top`** 開關（與系統匣雙向同步）與 **`Quit`** 結束程式按鈕。
+- **`Window`**（**僅 Electron 桌面版顯示，網頁版會自動隱藏**）：提供 **`Always on Top`** 開關（與系統匣雙向同步）與 **`Quit`** 結束程式按鈕。
 
 ---
 
